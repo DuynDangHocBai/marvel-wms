@@ -1,6 +1,6 @@
 <?php
 /**
- * View: Lập phiếu phân bổ số lượng tồn kho (Mẫu 04: Wizard 4 bước)
+ * View: Lập phiếu phân bổ số lượng tồn kho (Chuẩn KiotViet ERP)
  * @var array $pendingOrders Danh sách lệnh chờ phân bổ
  * @var array $warehouses Danh sách kho
  * @var string $selectedOrder Mã lệnh đang chọn
@@ -26,52 +26,53 @@ if (!empty($suggestedAlloc)) {
 }
 ?>
 
-<div class="page-container">
-    <div class="page-header-box">
+<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <div class="breadcrumb-nav">
-                <a href="?route=phan-bo/index">Kho vận</a>
-                <span class="sep">›</span>
-                <a href="?route=phan-bo/index">Phân bổ số lượng</a>
-                <span class="sep">›</span>
-                <span class="current">Lập phiếu phân bổ</span>
-            </div>
-            <h1 class="page-title">Phân bổ tồn kho theo lô & vị trí (FEFO)</h1>
-            <p class="page-subtitle">Thực hiện giữ chỗ NVL cấp lệnh theo chuẩn FEFO (Hạn dùng sớm xuất trước, loại trừ hàng cách ly/lỗi)</p>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=phan-bo/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item"><a href="?route=phan-bo/index" class="text-decoration-none">Phân bổ số lượng</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Lập phiếu phân bổ</li>
+                </ol>
+            </nav>
+            <h4 class="mb-0 fw-bold text-dark">Phân bổ tồn kho theo lô & vị trí (FEFO)</h4>
+            <small class="text-muted">Thực hiện giữ chỗ NVL cấp lệnh theo chuẩn FEFO (Hạn dùng sớm xuất trước, loại trừ hàng cách ly/lỗi)</small>
         </div>
-        <div class="header-actions">
-            <span class="badge badge-ongoing">WIZARD PHÂN BỔ</span>
+        <div>
+            <span class="badge bg-primary px-3 py-2">QUY TRÌNH 4 BƯỚC</span>
         </div>
     </div>
 
     <!-- WIZARD STEPPER -->
-    <div class="wizard-stepper mb-4">
-        <div class="step-card <?= $step === 1 ? 'active' : ($step > 1 ? 'completed' : '') ?>" onclick="goToStep(1)">
-            <div class="step-num"><?= $step > 1 ? '<i class="bi bi-check-lg"></i>' : '1' ?></div>
-            <div class="step-text">
-                <div class="step-title">Bước 1: Nơi nhận</div>
-                <div class="step-desc">Chọn lệnh sản xuất</div>
-            </div>
-        </div>
-        <div class="step-card <?= $step === 2 ? 'active' : ($step > 2 ? 'completed' : '') ?>" onclick="goToStep(2)">
-            <div class="step-num"><?= $step > 2 ? '<i class="bi bi-check-lg"></i>' : '2' ?></div>
-            <div class="step-text">
-                <div class="step-title">Bước 2: Kho nguồn</div>
-                <div class="step-desc">Chọn kho xuất NVL</div>
-            </div>
-        </div>
-        <div class="step-card <?= $step === 3 ? 'active' : ($step > 3 ? 'completed' : '') ?>" onclick="goToStep(3)">
-            <div class="step-num"><?= $step > 3 ? '<i class="bi bi-check-lg"></i>' : '3' ?></div>
-            <div class="step-text">
-                <div class="step-title">Bước 3: Chọn lô & vị trí</div>
-                <div class="step-desc">Gợi ý phân bổ FEFO</div>
-            </div>
-        </div>
-        <div class="step-card <?= $step === 4 ? 'active' : '' ?>" onclick="goToStep(4)">
-            <div class="step-num">4</div>
-            <div class="step-text">
-                <div class="step-title">Bước 4: Xác nhận</div>
-                <div class="step-desc">Sơ đồ luồng & Hoàn tất</div>
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body p-2">
+            <div class="row g-2 text-center">
+                <div class="col-md-3 col-6">
+                    <button type="button" class="btn w-100 py-2 border <?= $step === 1 ? 'btn-primary' : ($step > 1 ? 'btn-light text-success border-success' : 'btn-light text-muted') ?>" onclick="goToStep(1)">
+                        <div class="fw-bold"><i class="bi <?= $step > 1 ? 'bi-check-circle-fill' : 'bi-1-circle' ?> me-1"></i> Bước 1: Nơi nhận</div>
+                        <small class="d-none d-sm-inline">Chọn lệnh sản xuất</small>
+                    </button>
+                </div>
+                <div class="col-md-3 col-6">
+                    <button type="button" class="btn w-100 py-2 border <?= $step === 2 ? 'btn-primary' : ($step > 2 ? 'btn-light text-success border-success' : 'btn-light text-muted') ?>" onclick="goToStep(2)">
+                        <div class="fw-bold"><i class="bi <?= $step > 2 ? 'bi-check-circle-fill' : 'bi-2-circle' ?> me-1"></i> Bước 2: Kho nguồn</div>
+                        <small class="d-none d-sm-inline">Chọn kho xuất NVL</small>
+                    </button>
+                </div>
+                <div class="col-md-3 col-6">
+                    <button type="button" class="btn w-100 py-2 border <?= $step === 3 ? 'btn-primary' : ($step > 3 ? 'btn-light text-success border-success' : 'btn-light text-muted') ?>" onclick="goToStep(3)">
+                        <div class="fw-bold"><i class="bi <?= $step > 3 ? 'bi-check-circle-fill' : 'bi-3-circle' ?> me-1"></i> Bước 3: Lô & Vị trí</div>
+                        <small class="d-none d-sm-inline">Gợi ý phân bổ FEFO</small>
+                    </button>
+                </div>
+                <div class="col-md-3 col-6">
+                    <button type="button" class="btn w-100 py-2 border <?= $step === 4 ? 'btn-primary' : 'btn-light text-muted' ?>" onclick="goToStep(4)">
+                        <div class="fw-bold"><i class="bi bi-4-circle me-1"></i> Bước 4: Hoàn tất</div>
+                        <small class="d-none d-sm-inline">Sơ đồ luồng & Lưu</small>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -82,17 +83,19 @@ if (!empty($suggestedAlloc)) {
         <input type="hidden" name="maLenhSX" id="hiddenOrderInput" value="<?= htmlspecialchars($selectedOrder) ?>">
         <input type="hidden" name="maKhoNguon" id="hiddenKhoInput" value="<?= htmlspecialchars($selectedKho) ?>">
 
-        <!-- BƯỚC 1: CHỌN NƠI NHẬN (LỆNH SẢN XUẤT) -->
-        <div class="card mb-4 wizard-step-panel" id="panelStep1" style="<?= $step !== 1 ? 'display: none;' : '' ?>">
-            <div class="card-head">
-                <div class="card-head-title"><i class="bi bi-journal-text"></i> Bước 1: Chọn nơi nhận (Lệnh sản xuất chờ phân bổ)</div>
+        <!-- BƯỚC 1: CHỌN NƠI NHẬN -->
+        <div class="card shadow-sm border-0 mb-3 wizard-step-panel" id="panelStep1" style="<?= $step !== 1 ? 'display: none;' : '' ?>">
+            <div class="card-header bg-white py-2 px-3 border-bottom">
+                <span class="fw-bold text-primary small"><i class="bi bi-journal-text me-1"></i> BƯỚC 1: CHỌN LỆNH SẢN XUẤT CẦN CẤP PHÁT</span>
             </div>
-            <div class="card-body">
-                <p class="text-muted mb-3">Chọn lệnh sản xuất đang ở trạng thái <span class="badge badge-pending">DA_PHAT</span> hoặc <span class="badge badge-ongoing">DANG_PHAN_BO</span> cần cấp phát nguyên vật liệu.</p>
+            <div class="card-body p-3">
+                <div class="alert alert-info py-2 small mb-3">
+                    <i class="bi bi-info-circle me-1"></i> Chọn lệnh sản xuất đang ở trạng thái <strong>DA_PHAT</strong> hoặc <strong>DANG_PHAN_BO</strong> cần giữ chỗ nguyên vật liệu.
+                </div>
 
-                <div class="form-group mb-4" style="max-width: 500px;">
-                    <label class="form-label font-weight-bold">Chọn lệnh sản xuất <span class="text-danger">*</span></label>
-                    <select id="orderSelect" class="input" onchange="onOrderSelectChange(this.value)">
+                <div class="mb-3" style="max-width: 550px;">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Chọn lệnh sản xuất <span class="text-danger">*</span></label>
+                    <select id="orderSelect" class="form-select form-select-sm" onchange="onOrderSelectChange(this.value)">
                         <option value="">-- Chọn lệnh sản xuất --</option>
                         <?php foreach ($pendingOrders as $p): ?>
                             <option value="<?= htmlspecialchars($p['maLenhSX']) ?>" <?= $selectedOrder === $p['maLenhSX'] ? 'selected' : '' ?>>
@@ -103,17 +106,17 @@ if (!empty($suggestedAlloc)) {
                 </div>
 
                 <?php if (!empty($orderNeeds)): ?>
-                    <h6 class="font-weight-bold mt-4 mb-2">Nguyên vật liệu cần cấp cho lệnh <?= htmlspecialchars($selectedOrder) ?>:</h6>
-                    <div class="table-wrapper">
-                        <table class="table">
-                            <thead>
+                    <h6 class="fw-bold mt-4 mb-2 text-dark small"><i class="bi bi-list-check me-1"></i> DANH SÁCH NGUYÊN VẬT LIỆU CẦN CẤP:</h6>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                            <thead class="table-light fw-bold text-secondary">
                                 <tr>
                                     <th style="width: 120px;">Mã NVL</th>
-                                    <th class="col-text-long">Tên nguyên vật liệu</th>
-                                    <th>ĐVT</th>
-                                    <th class="text-right">Tổng cần cấp (BOM)</th>
-                                    <th class="text-right">Đã phân bổ</th>
-                                    <th class="text-right">Còn thiếu</th>
+                                    <th>Tên nguyên vật liệu</th>
+                                    <th class="text-center" style="width: 80px;">ĐVT</th>
+                                    <th class="text-end">Cần cấp (BOM)</th>
+                                    <th class="text-end">Đã phân bổ</th>
+                                    <th class="text-end">Còn thiếu</th>
                                     <th class="text-center" style="width: 140px;">Trạng thái</th>
                                 </tr>
                             </thead>
@@ -121,20 +124,20 @@ if (!empty($suggestedAlloc)) {
                                 <?php foreach ($orderNeeds as $nvl): ?>
                                     <tr>
                                         <td><code><?= htmlspecialchars($nvl['maSKU']) ?></code></td>
-                                        <td class="font-weight-bold col-text-long"><?= htmlspecialchars($nvl['tenHang']) ?></td>
-                                        <td><?= htmlspecialchars($nvl['donViTinh']) ?></td>
-                                        <td class="text-right"><?= formatSo($nvl['soLuongCanCap']) ?></td>
-                                        <td class="text-right text-success"><?= formatSo($nvl['soLuongDaPhanBo']) ?></td>
-                                        <td class="text-right font-weight-bold <?= $nvl['soLuongConLai'] > 0 ? 'text-danger' : 'text-muted' ?>">
+                                        <td class="fw-semibold text-dark"><?= htmlspecialchars($nvl['tenHang']) ?></td>
+                                        <td class="text-center"><?= htmlspecialchars($nvl['donViTinh']) ?></td>
+                                        <td class="text-end"><?= formatSo($nvl['soLuongCanCap']) ?></td>
+                                        <td class="text-end text-success fw-semibold"><?= formatSo($nvl['soLuongDaPhanBo']) ?></td>
+                                        <td class="text-end fw-bold <?= $nvl['soLuongConLai'] > 0 ? 'text-danger' : 'text-muted' ?>">
                                             <?= formatSo($nvl['soLuongConLai']) ?>
                                         </td>
                                         <td class="text-center">
                                             <?php if ($nvl['trangThai'] === 'DA_PHAN_BO_DU'): ?>
-                                                <span class="badge badge-passed">Đã phân bổ đủ</span>
+                                                <span class="badge bg-success">Đã đủ</span>
                                             <?php elseif ($nvl['trangThai'] === 'DANG_PHAN_BO'): ?>
-                                                <span class="badge badge-ongoing">Đang phân bổ</span>
+                                                <span class="badge bg-info text-dark">Đang phân bổ</span>
                                             <?php else: ?>
-                                                <span class="badge badge-pending">Chờ phân bổ</span>
+                                                <span class="badge bg-warning text-dark">Chờ phân bổ</span>
                                             <?php endif; ?>
                                         </td>
                                     </tr>
@@ -143,81 +146,81 @@ if (!empty($suggestedAlloc)) {
                         </table>
                     </div>
 
-                    <div class="text-right mt-3">
-                        <button type="button" class="btn btn-primary" onclick="goToStep(2)">
-                            Tiếp tục: Chọn kho nguồn <i class="bi bi-arrow-right"></i>
+                    <div class="text-end mt-3">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="goToStep(2)">
+                            Tiếp tục: Chọn kho nguồn <i class="bi bi-arrow-right ms-1"></i>
                         </button>
                     </div>
                 <?php endif; ?>
             </div>
         </div>
 
-        <!-- BƯỚC 2: CHỌN KHO NGUỒN XUẤT HÀNG -->
-        <div class="card mb-4 wizard-step-panel" id="panelStep2" style="<?= $step !== 2 ? 'display: none;' : '' ?>">
-            <div class="card-head">
-                <div class="card-head-title"><i class="bi bi-building"></i> Bước 2: Chọn Kho nguồn xuất nguyên vật liệu</div>
+        <!-- BƯỚC 2: CHỌN KHO NGUỒN -->
+        <div class="card shadow-sm border-0 mb-3 wizard-step-panel" id="panelStep2" style="<?= $step !== 2 ? 'display: none;' : '' ?>">
+            <div class="card-header bg-white py-2 px-3 border-bottom">
+                <span class="fw-bold text-primary small"><i class="bi bi-building me-1"></i> BƯỚC 2: CHỌN KHO NGUỒN XUẤT NGUYÊN VẬT LIỆU</span>
             </div>
-            <div class="card-body">
-                <p class="text-muted mb-3">Chọn kho lưu trữ đang có sẵn các nguyên vật liệu phục vụ sản xuất:</p>
+            <div class="card-body p-3">
+                <p class="text-muted small mb-3">Nhấp chuột vào một kho bên dưới để chọn làm nguồn xuất:</p>
 
-                <div class="grid-3 mb-4">
+                <div class="row g-3 mb-4">
                     <?php foreach ($warehouses as $wh): ?>
                         <?php 
                             $isWhSelected = ($selectedKho === $wh['maKho']);
                             $pctUsed = ($wh['sucChuaToiDa'] > 0) ? round(($wh['sucChuaDaSuDung'] / $wh['sucChuaToiDa']) * 100, 1) : 0;
                         ?>
-                        <div class="card p-3 cursor-pointer <?= $isWhSelected ? 'border-primary' : '' ?>" 
-                             style="cursor: pointer; border-width: 2px; transition: all 0.2s;"
-                             onclick="onKhoSelectChange('<?= htmlspecialchars($wh['maKho']) ?>')">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="font-weight-bold mb-0 text-primary">
-                                    <i class="bi bi-box-seam mr-1"></i> <?= htmlspecialchars($wh['tenKho']) ?>
-                                </h6>
-                                <span class="badge <?= $isWhSelected ? 'badge-primary' : 'badge-light' ?>">
-                                    <?= htmlspecialchars($wh['maKho']) ?>
-                                </span>
-                            </div>
-                            <div class="text-muted small mb-2"><i class="bi bi-geo-alt"></i> <?= htmlspecialchars($wh['diaDiem']) ?></div>
-                            <div class="progress mb-1" style="height: 6px;">
-                                <div class="progress-bar bg-info" style="width: <?= min(100, $pctUsed) ?>%;"></div>
-                            </div>
-                            <div class="d-flex justify-content-between text-muted small">
-                                <span>Đã dùng: <?= number_format($wh['sucChuaDaSuDung']) ?></span>
-                                <span><?= $pctUsed ?>%</span>
+                        <div class="col-md-4 col-sm-6">
+                            <div class="card h-100 cursor-pointer <?= $isWhSelected ? 'border-primary shadow-sm bg-light' : 'border' ?>" 
+                                 style="cursor: pointer; transition: all 0.2s;"
+                                 onclick="onKhoSelectChange('<?= htmlspecialchars($wh['maKho']) ?>')">
+                                <div class="card-body p-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 class="fw-bold mb-0 text-primary">
+                                            <i class="bi bi-box-seam me-1"></i> <?= htmlspecialchars($wh['tenKho']) ?>
+                                        </h6>
+                                        <span class="badge <?= $isWhSelected ? 'bg-primary' : 'bg-secondary' ?>">
+                                            <?= htmlspecialchars($wh['maKho']) ?>
+                                        </span>
+                                    </div>
+                                    <div class="text-muted small mb-2"><i class="bi bi-geo-alt me-1"></i> <?= htmlspecialchars($wh['diaDiem']) ?></div>
+                                    <div class="progress mb-1" style="height: 6px;">
+                                        <div class="progress-bar bg-success" style="width: <?= min(100, $pctUsed) ?>%;"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between text-muted small">
+                                        <span>Đã chứa: <?= number_format($wh['sucChuaDaSuDung']) ?></span>
+                                        <span><?= $pctUsed ?>%</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     <?php endforeach; ?>
                 </div>
 
-                <div class="d-flex justify-content-between mt-4">
-                    <button type="button" class="btn btn-secondary" onclick="goToStep(1)">
-                        <i class="bi bi-arrow-left"></i> Quay lại Bước 1
+                <div class="d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="goToStep(1)">
+                        <i class="bi bi-arrow-left me-1"></i> Quay lại Bước 1
                     </button>
                     <?php if (!empty($selectedKho)): ?>
-                        <button type="button" class="btn btn-primary" onclick="goToStep(3)">
-                            Tiếp tục: Chọn lô & vị trí (FEFO) <i class="bi bi-arrow-right"></i>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="goToStep(3)">
+                            Tiếp tục: Chọn lô & vị trí (FEFO) <i class="bi bi-arrow-right ms-1"></i>
                         </button>
                     <?php endif; ?>
                 </div>
             </div>
         </div>
 
-        <!-- BƯỚC 3: CHỌN LÔ & VỊ TRÍ THEO NGUYÊN TẮC FEFO -->
-        <div class="card mb-4 wizard-step-panel" id="panelStep3" style="<?= $step !== 3 ? 'display: none;' : '' ?>">
-            <div class="card-head space-between">
-                <div class="card-head-title">
-                    <i class="bi bi-sort-numeric-down"></i> Bước 3: Chọn Lô & Vị trí lưu kho (Ưu tiên FEFO)
-                </div>
-                <div>
-                    <button type="button" class="btn btn-info btn-sm" onclick="triggerSuggestFEFO()">
-                        <i class="bi bi-magic"></i> Gợi ý tự động (FEFO)
-                    </button>
-                </div>
+        <!-- BƯỚC 3: CHỌN LÔ & VỊ TRÍ THEO FEFO -->
+        <div class="card shadow-sm border-0 mb-3 wizard-step-panel" id="panelStep3" style="<?= $step !== 3 ? 'display: none;' : '' ?>">
+            <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-primary small"><i class="bi bi-sort-numeric-down me-1"></i> BƯỚC 3: CHỌN LÔ & VỊ TRÍ LƯU KHO (ƯU TIÊN FEFO)</span>
+                <button type="button" class="btn btn-success btn-sm" onclick="triggerSuggestFEFO()">
+                    <i class="bi bi-magic me-1"></i> Gợi ý tự động (FEFO)
+                </button>
             </div>
-            <div class="card-body">
-                <div class="alert alert-info mb-4">
-                    <i class="bi bi-lightbulb mr-1"></i>
-                    <strong>Nguyên tắc FEFO (First Expired, First Out):</strong> Các lô có ngày hết hạn sớm nhất sẽ được hệ thống xếp lên đầu và ưu tiên xuất trước. Lô hàng cách ly hoặc hết hạn tự động bị ẩn (BR-02, BR-09).
+            <div class="card-body p-3">
+                <div class="alert alert-warning py-2 small mb-3">
+                    <i class="bi bi-lightbulb me-1"></i>
+                    <strong>Nguyên tắc FEFO:</strong> Hệ thống tự động ưu tiên các lô có hạn dùng sớm nhất. Hàng cách ly hoặc hết hạn tự động bị loại bỏ khỏi danh sách phân bổ.
                 </div>
 
                 <?php 
@@ -234,35 +237,35 @@ if (!empty($suggestedAlloc)) {
                             $lots = $availableLotsBySku[$sku] ?? [];
                             if (!empty($lots)) $hasAnyLot = true;
                         ?>
-                        <div class="card mb-4 border">
-                            <div class="card-head space-between py-2" style="background-color: var(--bg-hover);">
+                        <div class="card border mb-3">
+                            <div class="card-header bg-light py-2 px-3 d-flex justify-content-between align-items-center">
                                 <div>
                                     <strong class="text-primary"><?= htmlspecialchars($sku) ?> - <?= htmlspecialchars($nvl['tenHang']) ?></strong>
-                                    <span class="text-muted ml-2">(ĐVT: <?= htmlspecialchars($nvl['donViTinh']) ?>)</span>
+                                    <span class="text-muted small ms-2">(ĐVT: <?= htmlspecialchars($nvl['donViTinh']) ?>)</span>
                                 </div>
                                 <div>
-                                    <span class="badge badge-ongoing">Cần cấp còn lại: <?= number_format($remainNeed, 2) ?> <?= htmlspecialchars($nvl['donViTinh']) ?></span>
+                                    <span class="badge bg-warning text-dark">Cần cấp còn lại: <?= formatSo($remainNeed) ?> <?= htmlspecialchars($nvl['donViTinh']) ?></span>
                                 </div>
                             </div>
                             <div class="card-body p-0">
-                                <div class="table-wrapper">
-                                    <table class="table">
-                                        <thead>
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                                        <thead class="table-light text-secondary">
                                             <tr>
                                                 <th style="width: 140px;">Mã Lô</th>
                                                 <th>Vị trí lưu kho</th>
                                                 <th>Hạn sử dụng</th>
-                                                <th class="text-right">Tồn thực tế</th>
-                                                <th class="text-right">Đang giữ chỗ</th>
-                                                <th class="text-right">Tồn khả dụng</th>
-                                                <th class="text-right" style="width: 140px;">SL phân bổ</th>
+                                                <th class="text-end">Tồn thực tế</th>
+                                                <th class="text-end">Đang giữ chỗ</th>
+                                                <th class="text-end">Tồn khả dụng</th>
+                                                <th class="text-end" style="width: 140px;">SL phân bổ</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <?php if (empty($lots)): ?>
                                                 <tr>
                                                     <td colspan="7" class="text-center text-muted py-3">
-                                                        <i class="bi bi-exclamation-circle text-warning"></i> Không có lô hàng khả dụng nào trong kho này.
+                                                        <i class="bi bi-exclamation-circle text-warning me-1"></i> Không có lô hàng khả dụng nào trong kho này.
                                                     </td>
                                                 </tr>
                                             <?php else: ?>
@@ -274,12 +277,12 @@ if (!empty($suggestedAlloc)) {
                                                         $daysLeft = (int)$lot['soNgayConLai'];
                                                         $isExpSoon = ($daysLeft <= 7);
                                                     ?>
-                                                    <tr class="<?= $isExpSoon ? 'table-warning-light' : '' ?>">
+                                                    <tr class="<?= $isExpSoon ? 'table-warning' : '' ?>">
                                                         <td>
                                                             <strong><?= htmlspecialchars($lot['maLo']) ?></strong>
                                                             <?php if ($isExpSoon): ?>
-                                                                <span class="badge badge-warning ml-1" title="Cận date (còn <?= $daysLeft ?> ngày)">
-                                                                    <i class="bi bi-clock-history"></i> CẬN DATE
+                                                                <span class="badge bg-danger ms-1" title="Cận date (còn <?= $daysLeft ?> ngày)">
+                                                                    CẬN DATE
                                                                 </span>
                                                             <?php endif; ?>
                                                         </td>
@@ -292,19 +295,19 @@ if (!empty($suggestedAlloc)) {
                                                                 <small class="text-muted d-block">(còn <?= $daysLeft ?> ngày)</small>
                                                             <?php endif; ?>
                                                         </td>
-                                                        <td class="text-right text-muted"><?= formatSo($lot['soLuongThucTe']) ?></td>
-                                                        <td class="text-right text-muted"><?= formatSo($lot['soLuongGiuCho']) ?></td>
-                                                        <td class="text-right font-weight-bold text-primary">
+                                                        <td class="text-end text-muted"><?= formatSo($lot['soLuongThucTe']) ?></td>
+                                                        <td class="text-end text-muted"><?= formatSo($lot['soLuongGiuCho']) ?></td>
+                                                        <td class="text-end fw-bold text-primary">
                                                             <?= formatSo($lot['tonKhaDungLo']) ?>
                                                         </td>
-                                                        <td class="text-right">
+                                                        <td class="text-end">
                                                             <input type="hidden" name="allocations[<?= $rowIdx ?>][maLo]" value="<?= htmlspecialchars($lot['maLo']) ?>">
                                                             <input type="hidden" name="allocations[<?= $rowIdx ?>][maViTri]" value="<?= htmlspecialchars($lot['maViTri']) ?>">
                                                             <input type="hidden" name="allocations[<?= $rowIdx ?>][maSKU]" value="<?= htmlspecialchars($sku) ?>">
                                                             <input type="number" 
                                                                    name="allocations[<?= $rowIdx ?>][soLuongPhanBo]" 
-                                                                   class="input text-right lot-alloc-input" 
-                                                                   style="width: 100px; min-width: 90px; display: inline-block; font-weight: 600;"
+                                                                   class="form-control form-control-sm text-end fw-bold d-inline-block" 
+                                                                   style="width: 110px;"
                                                                    min="0" 
                                                                    max="<?= $lot['tonKhaDungLo'] ?>" 
                                                                    step="0.01" 
@@ -324,81 +327,80 @@ if (!empty($suggestedAlloc)) {
                     <?php endforeach; ?>
                 <?php endif; ?>
 
-                <div class="form-group mt-3">
-                    <label class="form-label">Ghi chú phiếu phân bổ</label>
-                    <input type="text" name="ghiChu" class="input" placeholder="Ghi chú về phân bổ đợt này..." value="<?= htmlspecialchars($ghiChu) ?>">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Ghi chú phiếu phân bổ</label>
+                    <input type="text" name="ghiChu" class="form-control form-control-sm" placeholder="Ghi chú về phân bổ đợt này..." value="<?= htmlspecialchars($ghiChu) ?>">
                 </div>
 
-                <div class="d-flex justify-content-between mt-4">
-                    <button type="button" class="btn btn-secondary" onclick="goToStep(2)">
-                        <i class="bi bi-arrow-left"></i> Quay lại Bước 2
+                <div class="d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="goToStep(2)">
+                        <i class="bi bi-arrow-left me-1"></i> Quay lại Bước 2
                     </button>
-                    <button type="button" class="btn btn-primary" onclick="goToStep(4)">
-                        Tiếp tục: Xác nhận & Hoàn tất <i class="bi bi-arrow-right"></i>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="goToStep(4)">
+                        Tiếp tục: Xác nhận & Hoàn tất <i class="bi bi-arrow-right ms-1"></i>
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- BƯỚC 4: SƠ ĐỒ LUỒNG & XÁC NHẬN PHÂN BỔ -->
-        <div class="card mb-4 wizard-step-panel" id="panelStep4" style="<?= $step !== 4 ? 'display: none;' : '' ?>">
-            <div class="card-head">
-                <div class="card-head-title"><i class="bi bi-check2-circle"></i> Bước 4: Sơ đồ luồng & Xác nhận phân bổ</div>
+        <!-- BƯỚC 4: SƠ ĐỒ LUỒNG & HOÀN TẤT -->
+        <div class="card shadow-sm border-0 mb-3 wizard-step-panel" id="panelStep4" style="<?= $step !== 4 ? 'display: none;' : '' ?>">
+            <div class="card-header bg-white py-2 px-3 border-bottom">
+                <span class="fw-bold text-primary small"><i class="bi bi-check2-circle me-1"></i> BƯỚC 4: SƠ ĐỒ LUỒNG & XÁC NHẬN PHÂN BỔ</span>
             </div>
-            <div class="card-body">
-                <!-- SƠ ĐỒ LUỒNG PHÂN BỔ -->
+            <div class="card-body p-3">
                 <div class="p-3 bg-light rounded border mb-4">
-                    <h6 class="font-weight-bold mb-3 text-primary"><i class="bi bi-diagram-2"></i> Sơ đồ điều phối luồng phân bổ kho:</h6>
+                    <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-diagram-2 me-1"></i> Sơ đồ luồng phân bổ kho:</h6>
                     <div class="d-flex flex-wrap align-items-center justify-content-around text-center py-2">
                         <div class="p-2">
-                            <div class="badge badge-ongoing p-2 mb-1"><i class="bi bi-building fs-5 d-block"></i> KHO NGUỒN XUẤT</div>
-                            <div class="font-weight-bold"><?= htmlspecialchars($selectedKho) ?></div>
+                            <div class="badge bg-primary p-2 mb-1"><i class="bi bi-building fs-5 d-block"></i> KHO NGUỒN XUẤT</div>
+                            <div class="fw-bold text-dark"><?= htmlspecialchars($selectedKho) ?></div>
                         </div>
                         <div class="text-muted"><i class="bi bi-arrow-right fs-4"></i></div>
                         <div class="p-2">
-                            <div class="badge badge-warning p-2 mb-1"><i class="bi bi-boxes fs-5 d-block"></i> LÔ / VỊ TRÍ (FEFO)</div>
-                            <div class="font-weight-bold">Giữ chỗ theo Lô</div>
+                            <div class="badge bg-warning text-dark p-2 mb-1"><i class="bi bi-boxes fs-5 d-block"></i> LÔ / VỊ TRÍ (FEFO)</div>
+                            <div class="fw-bold text-dark">Giữ chỗ theo Lô</div>
                         </div>
                         <div class="text-muted"><i class="bi bi-arrow-right fs-4"></i></div>
                         <div class="p-2">
-                            <div class="badge badge-success p-2 mb-1"><i class="bi bi-gear-wide-connected fs-5 d-block"></i> LỆNH SẢN XUẤT</div>
-                            <div class="font-weight-bold"><?= htmlspecialchars($selectedOrder) ?></div>
+                            <div class="badge bg-success p-2 mb-1"><i class="bi bi-gear-wide-connected fs-5 d-block"></i> LỆNH SẢN XUẤT</div>
+                            <div class="fw-bold text-dark"><?= htmlspecialchars($selectedOrder) ?></div>
                         </div>
                     </div>
                 </div>
 
-                <div class="alert alert-warning mb-4">
-                    <h6 class="font-weight-bold mb-1"><i class="bi bi-shield-check"></i> Chuyển đổi cơ chế giữ chỗ (BR-06):</h6>
+                <div class="alert alert-warning py-2 small mb-4">
+                    <h6 class="fw-bold mb-1"><i class="bi bi-shield-check me-1"></i> Chuyển đổi cơ chế giữ chỗ:</h6>
                     <p class="mb-0">
-                        Khi lưu phiếu phân bổ, số lượng giữ chỗ cấp lệnh sẽ được <b>chuyển thành giữ chỗ cấp lô</b> trong bảng <code>ton_kho</code>. Hệ thống sẽ đảm bảo tồn kho khả dụng không bị trừ hai lần và loại bỏ rủi ro tranh chấp tồn giữa các ca kíp.
+                        Khi lưu phiếu phân bổ, hệ thống sẽ chuyển số lượng giữ chỗ cấp lệnh thành giữ chỗ theo từng lô/vị trí cụ thể trong bảng <code>ton_kho</code>, đảm bảo không có tranh chấp tồn kho.
                     </p>
                 </div>
 
-                <div class="d-flex justify-content-between mt-4">
-                    <button type="button" class="btn btn-secondary" onclick="goToStep(3)">
-                        <i class="bi bi-arrow-left"></i> Quay lại Bước 3
+                <div class="d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="goToStep(3)">
+                        <i class="bi bi-arrow-left me-1"></i> Quay lại Bước 3
                     </button>
-                    <button type="button" class="btn btn-primary" onclick="submitAllocation()">
-                        <i class="bi bi-check2-circle"></i> Xác nhận & Lưu phiếu phân bổ (Ctrl+S)
+                    <button type="button" class="btn btn-success btn-sm px-3" onclick="submitAllocation()">
+                        <i class="bi bi-check2-circle me-1"></i> Xác nhận & Lưu phiếu phân bổ (Ctrl+S)
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- STICKY ACTION BAR -->
-        <div class="sticky-action-bar">
-            <div class="action-bar-left">
-                <a href="?route=phan-bo/index" class="btn btn-light" onclick="return confirmCancel(event)">
-                    <i class="bi bi-x-circle"></i> Hủy bỏ (Esc)
+        <!-- BOTTOM TOOLBAR -->
+        <div class="card shadow-sm border-0 mt-3">
+            <div class="card-body p-2 d-flex justify-content-between align-items-center bg-white rounded">
+                <a href="?route=phan-bo/index" class="btn btn-outline-secondary btn-sm" onclick="return confirmCancel(event)">
+                    <i class="bi bi-x-circle me-1"></i> Hủy bỏ
                 </a>
-            </div>
-            <div class="action-bar-right">
-                <button type="button" class="btn btn-info" onclick="triggerSuggestFEFO()">
-                    <i class="bi bi-magic"></i> Gợi ý tự động
-                </button>
-                <button type="button" class="btn btn-primary" onclick="submitAllocation()">
-                    <i class="bi bi-check2-circle"></i> Lưu phiếu phân bổ (Ctrl+S)
-                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="triggerSuggestFEFO()">
+                        <i class="bi bi-magic me-1"></i> Gợi ý tự động
+                    </button>
+                    <button type="button" class="btn btn-success btn-sm px-3" onclick="submitAllocation()">
+                        <i class="bi bi-check2-circle me-1"></i> Lưu phiếu (Ctrl+S)
+                    </button>
+                </div>
             </div>
         </div>
     </form>
@@ -427,13 +429,7 @@ function goToStep(stepNumber) {
         targetPanel.style.display = 'block';
     }
 
-    var stepCards = document.querySelectorAll('.wizard-stepper .step-card');
-    stepCards.forEach(function(card, idx) {
-        card.classList.remove('active');
-        if (idx + 1 === stepNumber) {
-            card.classList.add('active');
-        }
-    });
+    var stepButtons = document.querySelectorAll('.wizard-step-panel');
 }
 
 function triggerSuggestFEFO() {
@@ -449,7 +445,7 @@ function submitAllocation() {
 }
 
 function confirmCancel(e) {
-    if (!confirm('<?= \App\Config\Messages::PB_CONFIRM_CANCEL ?>')) {
+    if (!confirm('Bạn có chắc chắn muốn hủy bỏ thao tác này?')) {
         e.preventDefault();
         return false;
     }
@@ -463,10 +459,9 @@ document.addEventListener('keydown', function(e) {
         submitAllocation();
     }
     if (e.key === 'Escape') {
-        if (confirm('<?= \App\Config\Messages::PB_CONFIRM_CANCEL ?>')) {
+        if (confirm('Bạn có chắc chắn muốn hủy bỏ thao tác này?')) {
             window.location.href = '?route=phan-bo/index';
         }
     }
 });
 </script>
-

@@ -1,6 +1,6 @@
 <?php
 /**
- * View: Danh sách phân bổ số lượng tồn kho (Mẫu 01: Tra cứu / Danh sách 2 Tab)
+ * View: Danh sách phân bổ số lượng tồn kho (Chuẩn KiotViet ERP)
  * @var string $activeTab Tab đang xem ('pending' hoặc 'history')
  * @var string $keyword Từ khóa tìm kiếm
  * @var string $maKho Mã kho lọc
@@ -12,60 +12,66 @@
  */
 ?>
 
-<div class="page-container">
-    <div class="page-header-box">
+<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+    <!-- HEADER BOX -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <div class="breadcrumb-nav">
-                <a href="?route=dashboard/index">Kho vận</a>
-                <span class="sep">›</span>
-                <span class="current">Phân bổ số lượng</span>
-            </div>
-            <h1 class="page-title">Phân bổ số lượng nguyên vật liệu lưu kho</h1>
-            <p class="page-subtitle">Phân bổ tồn kho khả dụng theo lô và vị trí cho các lệnh sản xuất đã phát hành theo chuẩn FEFO</p>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Phân bổ số lượng</li>
+                </ol>
+            </nav>
+            <h4 class="mb-0 fw-bold text-dark">Phân bổ số lượng nguyên vật liệu lưu kho</h4>
+            <small class="text-muted">Phân bổ tồn kho khả dụng theo lô và vị trí cho các lệnh sản xuất đã phát hành theo chuẩn FEFO</small>
         </div>
-        <div class="header-actions">
+        <div class="d-flex gap-2">
             <?php if ($canCreate): ?>
-                <a href="?route=phan-bo/create" class="btn btn-primary">
-                    <i class="bi bi-plus-circle"></i> Lập phiếu phân bổ mới
+                <a href="?route=phan-bo/create" class="btn btn-success btn-sm">
+                    <i class="bi bi-plus-circle me-1"></i> Lập phiếu phân bổ mới
                 </a>
             <?php endif; ?>
         </div>
     </div>
 
     <!-- TABS ĐIỀU HƯỚNG -->
-    <div class="card mb-4">
-        <div class="card-body p-2" style="border-bottom: 1px solid var(--border-color);">
-            <div class="d-flex align-items-center">
-                <a href="?route=phan-bo/index&tab=pending" class="btn btn-sm <?= $activeTab === 'pending' ? 'btn-primary' : 'btn-light' ?> mr-2">
-                    <i class="bi bi-hourglass-split"></i> Lệnh chờ phân bổ
-                    <span class="badge badge-light text-dark ml-1"><?= count($pendingOrders) ?></span>
-                </a>
-                <a href="?route=phan-bo/index&tab=history" class="btn btn-sm <?= $activeTab === 'history' ? 'btn-primary' : 'btn-light' ?>">
-                    <i class="bi bi-clock-history"></i> Lịch sử phiếu phân bổ
-                    <span class="badge badge-light text-dark ml-1"><?= count($history) ?></span>
-                </a>
-            </div>
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body p-2">
+            <ul class="nav nav-pills">
+                <li class="nav-item">
+                    <a href="?route=phan-bo/index&tab=pending" class="nav-link py-1 px-3 <?= $activeTab === 'pending' ? 'active bg-primary' : 'text-dark' ?>">
+                        <i class="bi bi-hourglass-split me-1"></i> Lệnh chờ phân bổ
+                        <span class="badge bg-light text-dark ms-1"><?= count($pendingOrders) ?></span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="?route=phan-bo/index&tab=history" class="nav-link py-1 px-3 <?= $activeTab === 'history' ? 'active bg-primary' : 'text-dark' ?>">
+                        <i class="bi bi-clock-history me-1"></i> Lịch sử phiếu phân bổ
+                        <span class="badge bg-light text-dark ms-1"><?= count($history) ?></span>
+                    </a>
+                </li>
+            </ul>
         </div>
     </div>
 
-    <!-- THẺ 1: ĐIỀU KIỆN TRA CỨU -->
-    <div class="card mb-4">
-        <div class="card-head">
-            <div class="card-head-title"><i class="bi bi-funnel"></i> Điều kiện tra cứu</div>
+    <!-- BỘ LỌC TÌM KIẾM -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom">
+            <span class="fw-bold text-primary small"><i class="bi bi-funnel me-1"></i> ĐIỀU KIỆN TRA CỨU</span>
         </div>
-        <div class="card-body">
-            <form method="GET" action="" class="form-grid grid-4 align-items-end">
+        <div class="card-body p-3">
+            <form method="GET" action="" class="row g-2 align-items-end">
                 <input type="hidden" name="route" value="phan-bo/index">
                 <input type="hidden" name="tab" value="<?= htmlspecialchars($activeTab) ?>">
 
-                <div class="form-group">
-                    <label class="form-label">Từ khóa tìm kiếm</label>
-                    <input type="text" name="keyword" class="input" placeholder="Mã lệnh, phiếu, xưởng, kho..." value="<?= htmlspecialchars($keyword) ?>">
+                <div class="col-md-4 col-sm-6">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Từ khóa tìm kiếm</label>
+                    <input type="text" name="keyword" class="form-control form-control-sm" placeholder="Mã lệnh, kế hoạch, xưởng, kho..." value="<?= htmlspecialchars($keyword) ?>">
                 </div>
 
-                <div class="form-group">
-                    <label class="form-label">Kho nguồn</label>
-                    <select name="maKho" class="input">
+                <div class="col-md-3 col-sm-6">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Kho nguồn</label>
+                    <select name="maKho" class="form-select form-select-sm">
                         <option value="">-- Tất cả kho --</option>
                         <?php foreach ($warehouses as $wh): ?>
                             <option value="<?= htmlspecialchars($wh['maKho']) ?>" <?= $maKho === $wh['maKho'] ? 'selected' : '' ?>>
@@ -75,9 +81,9 @@
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <label class="form-label">Trạng thái</label>
-                    <select name="trangThai" class="input">
+                <div class="col-md-3 col-sm-6">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Trạng thái</label>
+                    <select name="trangThai" class="form-select form-select-sm">
                         <option value="">-- Tất cả trạng thái --</option>
                         <?php if ($activeTab === 'history'): ?>
                             <option value="HOAN_THANH" <?= $trangThai === 'HOAN_THANH' ? 'selected' : '' ?>>Hoàn thành</option>
@@ -90,48 +96,48 @@
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <button type="submit" class="btn btn-primary mr-2"><i class="bi bi-search"></i> Tìm kiếm</button>
-                    <a href="?route=phan-bo/index&tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-secondary">Đặt lại</a>
+                <div class="col-md-2 col-sm-6 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-search me-1"></i> Lọc</button>
+                    <a href="?route=phan-bo/index&tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-counterclockwise"></i></a>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- THẺ 2: KẾT QUẢ TRA CỨU -->
-    <div class="card mb-4">
-        <div class="card-head space-between">
-            <div class="card-head-title">
-                <i class="bi bi-table"></i> Kết quả tra cứu 
-                <span class="badge badge-draft ml-2">
+    <!-- KẾT QUẢ TRA CỨU -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+            <div>
+                <span class="fw-bold text-dark small"><i class="bi bi-table me-1"></i> KẾT QUẢ DANH SÁCH</span>
+                <span class="badge bg-primary ms-2">
                     <?= $activeTab === 'pending' ? count($pendingOrders) . ' lệnh chờ phân bổ' : count($history) . ' phiếu phân bổ' ?>
                 </span>
             </div>
-            <div>
-                <button type="button" class="btn btn-light btn-sm mr-2" onclick="alert('Tính năng Xuất Excel: Đang phát triển')">
-                    <i class="bi bi-file-earmark-excel"></i> Xuất Excel
+            <div class="d-flex gap-1">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="alert('Tính năng Xuất Excel: Đang cập nhật')">
+                    <i class="bi bi-file-earmark-excel me-1"></i> Xuất file
                 </button>
-                <button type="button" class="btn btn-light btn-sm" onclick="alert('Tính năng In danh sách: Đang phát triển')">
-                    <i class="bi bi-printer"></i> In
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                    <i class="bi bi-printer me-1"></i> In
                 </button>
             </div>
         </div>
         <div class="card-body p-0">
-            <div class="table-wrapper">
+            <div class="table-responsive">
                 <?php if ($activeTab === 'pending'): ?>
                     <!-- BẢNG TAB 1: LỆNH CHỜ PHÂN BỔ -->
-                    <table class="table">
-                        <thead>
+                    <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                        <thead class="table-light fw-bold text-secondary">
                             <tr>
                                 <th style="width: 140px;">Mã Lệnh SX</th>
-                                <th class="col-text-long">Kế hoạch / Xưởng</th>
+                                <th>Kế hoạch / Phân xưởng</th>
                                 <th>Thời gian sản xuất</th>
                                 <th class="text-center">Loại NVL</th>
-                                <th class="text-right">Tổng cần cấp</th>
-                                <th class="text-right">Đã phân bổ</th>
-                                <th class="text-right">Còn thiếu</th>
+                                <th class="text-end">Tổng cần cấp</th>
+                                <th class="text-end">Đã phân bổ</th>
+                                <th class="text-end">Còn thiếu</th>
                                 <th class="text-center" style="width: 130px;">Trạng thái</th>
-                                <th class="text-center col-actions" style="width: 140px;">Thao tác</th>
+                                <th class="text-center" style="width: 140px;">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -148,37 +154,37 @@
                                         <td>
                                             <strong class="text-primary"><?= htmlspecialchars($order['maLenhSX']) ?></strong>
                                         </td>
-                                        <td class="col-text-long">
-                                            <div class="font-weight-bold"><?= htmlspecialchars($order['maKeHoach']) ?></div>
-                                            <small class="text-muted"><i class="bi bi-building-gear"></i> <?= htmlspecialchars($order['tenXuong'] ?? $order['maXuong']) ?></small>
+                                        <td>
+                                            <div class="fw-semibold text-dark"><?= htmlspecialchars($order['maKeHoach']) ?></div>
+                                            <small class="text-muted"><i class="bi bi-building-gear me-1"></i><?= htmlspecialchars($order['tenXuong'] ?? $order['maXuong']) ?></small>
                                         </td>
                                         <td>
-                                            <div><?= date('d/m/Y', strtotime($order['ngayBatDau'])) ?> → <?= date('d/m/Y', strtotime($order['ngayHoanThanh'])) ?></div>
-                                            <small class="text-muted">Lập ngày <?= date('d/m/Y', strtotime($order['ngayLap'])) ?></small>
+                                            <div class="small"><?= date('d/m/Y', strtotime($order['ngayBatDau'])) ?> → <?= date('d/m/Y', strtotime($order['ngayHoanThanh'])) ?></div>
+                                            <small class="text-muted">Lập: <?= date('d/m/Y', strtotime($order['ngayLap'])) ?></small>
                                         </td>
                                         <td class="text-center">
-                                            <span class="badge <?= $order['soLoaiNVLDaDu'] == $order['tongLoaiNVL'] ? 'badge-passed' : 'badge-draft' ?>">
+                                            <span class="badge <?= $order['soLoaiNVLDaDu'] == $order['tongLoaiNVL'] ? 'bg-success' : 'bg-warning text-dark' ?>">
                                                 <?= $order['soLoaiNVLDaDu'] ?> / <?= $order['tongLoaiNVL'] ?> loại đủ
                                             </span>
                                         </td>
-                                        <td class="text-right"><?= formatSo($order['tongCanCap']) ?></td>
-                                        <td class="text-right text-success"><?= formatSo($order['tongDaPhanBo']) ?></td>
-                                        <td class="text-right font-weight-bold text-danger"><?= formatSo($order['tongConThieu']) ?></td>
+                                        <td class="text-end"><?= formatSo($order['tongCanCap']) ?></td>
+                                        <td class="text-end text-success fw-semibold"><?= formatSo($order['tongDaPhanBo']) ?></td>
+                                        <td class="text-end fw-bold text-danger"><?= formatSo($order['tongConThieu']) ?></td>
                                         <td class="text-center">
                                             <?php if ($order['trangThai'] === 'DA_PHAT'): ?>
-                                                <span class="badge badge-pending">Chờ phân bổ</span>
+                                                <span class="badge bg-warning text-dark">Chờ phân bổ</span>
                                             <?php else: ?>
-                                                <span class="badge badge-ongoing">Đang phân bổ</span>
+                                                <span class="badge bg-info text-dark">Đang phân bổ</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="text-center col-actions">
+                                        <td class="text-center">
                                             <?php if ($canCreate): ?>
-                                                <a href="?route=phan-bo/create&order_id=<?= urlencode($order['maLenhSX']) ?>" class="btn btn-primary btn-sm">
-                                                    <i class="bi bi-pie-chart"></i> Phân bổ ngay
+                                                <a href="?route=phan-bo/create&order_id=<?= urlencode($order['maLenhSX']) ?>" class="btn btn-success btn-sm py-1 px-2">
+                                                    <i class="bi bi-pie-chart me-1"></i> Phân bổ ngay
                                                 </a>
                                             <?php else: ?>
-                                                <a href="?route=lenh-san-xuat/detail&id=<?= urlencode($order['maLenhSX']) ?>" class="btn btn-secondary btn-sm">
-                                                    <i class="bi bi-eye"></i> Xem LSX
+                                                <a href="?route=lenh-san-xuat/detail&id=<?= urlencode($order['maLenhSX']) ?>" class="btn btn-outline-secondary btn-sm py-1 px-2">
+                                                    <i class="bi bi-eye me-1"></i> Xem LSX
                                                 </a>
                                             <?php endif; ?>
                                         </td>
@@ -189,18 +195,18 @@
                     </table>
                 <?php else: ?>
                     <!-- BẢNG TAB 2: LỊCH SỬ PHIẾU PHÂN BỔ -->
-                    <table class="table">
-                        <thead>
+                    <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                        <thead class="table-light fw-bold text-secondary">
                             <tr>
                                 <th style="width: 150px;">Mã phiếu</th>
                                 <th>Thời gian phân bổ</th>
                                 <th>Lệnh sản xuất</th>
                                 <th>Kho nguồn xuất</th>
                                 <th class="text-center">Số lô / Vị trí</th>
-                                <th class="text-right">Tổng SL phân bổ</th>
+                                <th class="text-end">Tổng SL phân bổ</th>
                                 <th>Người thực hiện</th>
                                 <th class="text-center" style="width: 120px;">Trạng thái</th>
-                                <th class="text-center col-actions" style="width: 120px;">Thao tác</th>
+                                <th class="text-center" style="width: 120px;">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -219,27 +225,27 @@
                                         </td>
                                         <td><?= date('d/m/Y H:i', strtotime($item['ngayPhanBo'])) ?></td>
                                         <td>
-                                            <a href="?route=lenh-san-xuat/detail&id=<?= urlencode($item['maLenhSX']) ?>" class="font-weight-bold text-decoration-none">
+                                            <a href="?route=lenh-san-xuat/detail&id=<?= urlencode($item['maLenhSX']) ?>" class="fw-bold text-decoration-none">
                                                 <?= htmlspecialchars($item['maLenhSX']) ?>
                                             </a>
                                         </td>
                                         <td>
-                                            <span><?= htmlspecialchars($item['tenKhoNguon']) ?></span>
+                                            <span class="fw-semibold text-dark"><?= htmlspecialchars($item['tenKhoNguon']) ?></span>
                                             <small class="text-muted d-block"><?= htmlspecialchars($item['maKhoNguon']) ?></small>
                                         </td>
                                         <td class="text-center">
-                                            <span class="badge badge-light"><?= (int)$item['soDongPhanBo'] ?> vị trí</span>
+                                            <span class="badge bg-secondary"><?= (int)$item['soDongPhanBo'] ?> vị trí</span>
                                         </td>
-                                        <td class="text-right font-weight-bold text-success">
+                                        <td class="text-end fw-bold text-success">
                                             <?= formatSo($item['tongSoLuongPhanBo']) ?>
                                         </td>
                                         <td><?= htmlspecialchars($item['tenNhanVien'] ?? $item['maNhanVien']) ?></td>
                                         <td class="text-center">
-                                            <span class="badge badge-completed">Hoàn thành</span>
+                                            <span class="badge bg-success">Hoàn thành</span>
                                         </td>
-                                        <td class="text-center col-actions">
-                                            <a href="?route=phan-bo/detail&id=<?= urlencode($item['maPhieuPhanBo']) ?>" class="btn btn-secondary btn-sm">
-                                                <i class="bi bi-eye"></i> Chi tiết
+                                        <td class="text-center">
+                                            <a href="?route=phan-bo/detail&id=<?= urlencode($item['maPhieuPhanBo']) ?>" class="btn btn-outline-primary btn-sm py-1 px-2">
+                                                <i class="bi bi-eye me-1"></i> Chi tiết
                                             </a>
                                         </td>
                                     </tr>
@@ -252,4 +258,3 @@
         </div>
     </div>
 </div>
-

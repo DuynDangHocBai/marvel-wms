@@ -1,125 +1,122 @@
 <?php
 /**
- * View: Danh sách đề xuất xử lý hàng lỗi hỏng (Mẫu 01: Tra cứu tiến độ / danh sách)
+ * View: Danh sách đề xuất xử lý hàng lỗi hỏng (Chuẩn KiotViet ERP)
  * @var array $items Danh sách đề xuất
  * @var array $filters Dữ liệu bộ lọc
- * @var bool $canCreate Quyền tạo mới đề xuất (Chỉ QLK có quyền, QC và BGD chỉ xem)
+ * @var bool $canCreate Quyền tạo mới đề xuất
  */
 ?>
 
-<div class="page-container">
-    <!-- Header trang & Breadcrumb -->
-    <div class="page-header-box">
+<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <div class="breadcrumb-nav">
-                <span>Kho vận</span>
-                <span class="sep">›</span>
-                <span class="current">Đề xuất xử lý hàng lỗi hỏng</span>
-            </div>
-            <h1 class="page-title">Đề xuất xử lý hàng lỗi hỏng</h1>
-            <p class="page-subtitle">Quản lý phương án xử lý bánh kẹo lỗi bao bì, hỏng chất lượng hoặc cận date lưu kho</p>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Xử lý hàng lỗi</li>
+                </ol>
+            </nav>
+            <h4 class="mb-0 fw-bold text-dark">Đề xuất xử lý hàng lỗi hỏng</h4>
+            <small class="text-muted">Quản lý phương án xử lý hàng lỗi bao bì, hỏng chất lượng hoặc cận date lưu kho</small>
         </div>
-        <div class="header-actions">
+        <div>
             <?php if ($canCreate): ?>
-                <a href="?route=hang-loi/create" class="btn btn-primary btn-sm">
-                    <i class="bi bi-plus-lg"></i> Lập đề xuất mới
+                <a href="?route=hang-loi/create" class="btn btn-success btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i> Lập đề xuất mới
                 </a>
             <?php endif; ?>
         </div>
     </div>
 
-    <!-- THẺ 1: ĐIỀU KIỆN TRA CỨU (Lưới 4 ô lọc) -->
-    <div class="card mb-4">
-        <div class="card-head">
-            <div class="card-head-title">
-                <i class="bi bi-funnel"></i> Điều kiện tra cứu
-            </div>
+    <!-- BỘ LỌC TÌM KIẾM -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom">
+            <span class="fw-bold text-primary small"><i class="bi bi-funnel me-1"></i> ĐIỀU KIỆN TRA CỨU</span>
         </div>
-        <div class="card-body">
-            <form method="GET" action="" class="filter-grid-form">
+        <div class="card-body p-3">
+            <form method="GET" action="" class="row g-2 align-items-end">
                 <input type="hidden" name="route" value="hang-loi/index">
-                <div class="form-grid grid-4">
-                    <div class="form-group">
-                        <label class="form-label">Mã đề xuất / Lý do</label>
-                        <input type="text" name="keyword" class="input" placeholder="Nhập mã DXLH, lý do..." value="<?= htmlspecialchars($filters['keyword'] ?? '') ?>">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Phương án xử lý</label>
-                        <select name="phuongAn" class="input">
-                            <option value="">-- Tất cả phương án --</option>
-                            <option value="TIEU_HUY" <?= ($filters['phuongAn'] ?? '') === 'TIEU_HUY' ? 'selected' : '' ?>>Tiêu hủy</option>
-                            <option value="TRA_NCC" <?= ($filters['phuongAn'] ?? '') === 'TRA_NCC' ? 'selected' : '' ?>>Trả lại nhà cung cấp</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Trạng thái đề xuất</label>
-                        <select name="trangThai" class="input">
-                            <option value="">-- Tất cả trạng thái --</option>
-                            <option value="CHO_XU_LY" <?= ($filters['trangThai'] ?? '') === 'CHO_XU_LY' ? 'selected' : '' ?>>Chờ xử lý</option>
-                            <option value="CHO_BGD_DUYET" <?= ($filters['trangThai'] ?? '') === 'CHO_BGD_DUYET' ? 'selected' : '' ?>>Chờ BGD duyệt</option>
-                            <option value="DA_DUYET" <?= ($filters['trangThai'] ?? '') === 'DA_DUYET' ? 'selected' : '' ?>>Đã duyệt</option>
-                            <option value="TU_CHOI" <?= ($filters['trangThai'] ?? '') === 'TU_CHOI' ? 'selected' : '' ?>>Từ chối</option>
-                            <option value="DA_XU_LY" <?= ($filters['trangThai'] ?? '') === 'DA_XU_LY' ? 'selected' : '' ?>>Đã xử lý</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Khoảng ngày lập</label>
-                        <div class="input-group-range">
-                            <input type="date" name="tuNgay" class="input" value="<?= htmlspecialchars($filters['tuNgay'] ?? '') ?>">
-                            <span class="range-sep">đến</span>
-                            <input type="date" name="denNgay" class="input" value="<?= htmlspecialchars($filters['denNgay'] ?? '') ?>">
-                        </div>
+
+                <div class="col-md-3 col-sm-6">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Mã đề xuất / Lý do</label>
+                    <input type="text" name="keyword" class="form-control form-control-sm" placeholder="Nhập mã DXLH, lý do..." value="<?= htmlspecialchars($filters['keyword'] ?? '') ?>">
+                </div>
+
+                <div class="col-md-3 col-sm-6">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Phương án xử lý</label>
+                    <select name="phuongAn" class="form-select form-select-sm">
+                        <option value="">-- Tất cả phương án --</option>
+                        <option value="TIEU_HUY" <?= ($filters['phuongAn'] ?? '') === 'TIEU_HUY' ? 'selected' : '' ?>>Tiêu hủy</option>
+                        <option value="TRA_NCC" <?= ($filters['phuongAn'] ?? '') === 'TRA_NCC' ? 'selected' : '' ?>>Trả lại nhà cung cấp</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2 col-sm-6">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Trạng thái đề xuất</label>
+                    <select name="trangThai" class="form-select form-select-sm">
+                        <option value="">-- Tất cả trạng thái --</option>
+                        <option value="CHO_XU_LY" <?= ($filters['trangThai'] ?? '') === 'CHO_XU_LY' ? 'selected' : '' ?>>Chờ xử lý</option>
+                        <option value="CHO_BGD_DUYET" <?= ($filters['trangThai'] ?? '') === 'CHO_BGD_DUYET' ? 'selected' : '' ?>>Chờ BGD duyệt</option>
+                        <option value="DA_DUYET" <?= ($filters['trangThai'] ?? '') === 'DA_DUYET' ? 'selected' : '' ?>>Đã duyệt</option>
+                        <option value="TU_CHOI" <?= ($filters['trangThai'] ?? '') === 'TU_CHOI' ? 'selected' : '' ?>>Từ chối</option>
+                        <option value="DA_XU_LY" <?= ($filters['trangThai'] ?? '') === 'DA_XU_LY' ? 'selected' : '' ?>>Đã xử lý</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2 col-sm-6">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Khoảng ngày lập</label>
+                    <div class="d-flex gap-1">
+                        <input type="date" name="tuNgay" class="form-control form-control-sm" value="<?= htmlspecialchars($filters['tuNgay'] ?? '') ?>" title="Từ ngày">
+                        <input type="date" name="denNgay" class="form-control form-control-sm" value="<?= htmlspecialchars($filters['denNgay'] ?? '') ?>" title="Đến ngày">
                     </div>
                 </div>
-                <div class="filter-actions mt-3 text-right">
-                    <a href="?route=hang-loi/index" class="btn btn-ghost btn-sm">
-                        <i class="bi bi-arrow-counterclockwise"></i> Đặt lại bộ lọc
-                    </a>
-                    <button type="submit" class="btn btn-primary btn-sm ml-2">
-                        <i class="bi bi-search"></i> Tìm kiếm
-                    </button>
+
+                <div class="col-md-2 col-sm-6 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-search me-1"></i> Lọc</button>
+                    <a href="?route=hang-loi/index" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-counterclockwise"></i></a>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- THẺ 2: KẾT QUẢ TRA CỨU -->
-    <div class="card">
-        <div class="card-head space-between">
-            <div class="card-head-title">
-                <i class="bi bi-table"></i> Danh sách đề xuất xử lý
-                <span class="badge badge-ongoing ml-2"><?= count($items) ?> đề xuất</span>
+    <!-- KẾT QUẢ TRA CỨU -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+            <div>
+                <span class="fw-bold text-dark small"><i class="bi bi-table me-1"></i> DANH SÁCH ĐỀ XUẤT</span>
+                <span class="badge bg-primary ms-2"><?= count($items) ?> đề xuất</span>
             </div>
-            <div class="card-head-tools">
-                <button type="button" class="btn btn-ghost btn-sm" onclick="alert('Tính năng Xuất Excel đang phát triển')">
-                    <i class="bi bi-file-earmark-excel"></i> Xuất Excel
+            <div class="d-flex gap-1">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="alert('Tính năng Xuất Excel đang phát triển')">
+                    <i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel
                 </button>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="alert('Tính năng Xuất PDF đang phát triển')">
-                    <i class="bi bi-file-earmark-pdf"></i> Xuất PDF
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                    <i class="bi bi-printer me-1"></i> In
                 </button>
             </div>
         </div>
         <div class="card-body p-0">
-            <div class="table-wrapper">
-                <table class="table">
-                    <thead>
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                    <thead class="table-light fw-bold text-secondary">
                         <tr>
                             <th style="width: 170px;">Mã đề xuất</th>
-                            <th style="width: 140px;">Ngày lập</th>
+                            <th style="width: 130px;">Ngày lập</th>
                             <th>Người lập</th>
                             <th style="width: 150px;">Phương án</th>
-                            <th class="col-text-long">Lý do xử lý</th>
+                            <th>Lý do xử lý</th>
                             <th class="text-center" style="width: 100px;">Số SKU</th>
-                            <th class="text-right" style="width: 140px;">Tổng giá trị</th>
+                            <th class="text-end" style="width: 150px;">Tổng giá trị</th>
                             <th class="text-center" style="width: 130px;">Trạng thái</th>
-                            <th class="text-center col-actions" style="width: 120px;">Thao tác</th>
+                            <th class="text-center" style="width: 110px;">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($items)): ?>
                             <tr>
-                                <td colspan="9" class="text-center py-5 text-muted">
-                                    <i class="bi bi-inbox fs-1 d-block mb-2 text-muted"></i>
+                                <td colspan="9" class="text-center py-4 text-muted">
+                                    <i class="bi bi-inbox fs-3 d-block mb-1 text-muted"></i>
                                     Không tìm thấy đề xuất xử lý hàng lỗi hỏng nào.
                                 </td>
                             </tr>
@@ -127,7 +124,7 @@
                             <?php foreach ($items as $item): ?>
                                 <tr>
                                     <td>
-                                        <a href="?route=hang-loi/detail&id=<?= urlencode($item['maDeXuat']) ?>" class="fw-bold text-primary">
+                                        <a href="?route=hang-loi/detail&id=<?= urlencode($item['maDeXuat']) ?>" class="fw-bold text-primary text-decoration-none">
                                             <?= htmlspecialchars($item['maDeXuat']) ?>
                                         </a>
                                     </td>
@@ -135,54 +132,54 @@
                                     <td><?= htmlspecialchars($item['tenNhanVienLap'] ?? $item['maNhanVienLap']) ?></td>
                                     <td>
                                         <?php if ($item['phuongAn'] === 'TIEU_HUY'): ?>
-                                            <span class="badge badge-failed">Tiêu hủy</span>
+                                            <span class="badge bg-danger">Tiêu hủy</span>
                                         <?php else: ?>
-                                            <span class="badge badge-ongoing">Trả lại NCC</span>
+                                            <span class="badge bg-primary">Trả lại NCC</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="col-text-long">
-                                        <div title="<?= htmlspecialchars($item['lyDo']) ?>">
+                                    <td>
+                                        <div class="text-truncate" style="max-width: 250px;" title="<?= htmlspecialchars($item['lyDo']) ?>">
                                             <?= htmlspecialchars($item['lyDo']) ?>
                                         </div>
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge badge-draft"><?= (int)$item['soMatHang'] ?> SKU</span>
+                                        <span class="badge bg-secondary"><?= (int)$item['soMatHang'] ?> SKU</span>
                                     </td>
-                                    <td class="text-right fw-bold">
+                                    <td class="text-end fw-bold text-danger">
                                         <?= formatSo((float)$item['tongGiaTri'], true) ?>
                                     </td>
                                     <td class="text-center">
                                         <?php
-                                        $badgeClass = 'badge-draft';
+                                        $badgeClass = 'bg-secondary';
                                         $badgeText = $item['trangThai'];
                                         switch ($item['trangThai']) {
                                             case 'CHO_XU_LY':
-                                                $badgeClass = 'badge-pending';
+                                                $badgeClass = 'bg-warning text-dark';
                                                 $badgeText = 'Chờ xử lý';
                                                 break;
                                             case 'CHO_BGD_DUYET':
-                                                $badgeClass = 'badge-pending';
+                                                $badgeClass = 'bg-warning text-dark';
                                                 $badgeText = 'Chờ BGD duyệt';
                                                 break;
                                             case 'DA_DUYET':
-                                                $badgeClass = 'badge-passed';
+                                                $badgeClass = 'bg-success';
                                                 $badgeText = 'Đã duyệt';
                                                 break;
                                             case 'TU_CHOI':
-                                                $badgeClass = 'badge-failed';
+                                                $badgeClass = 'bg-danger';
                                                 $badgeText = 'Từ chối';
                                                 break;
                                             case 'DA_XU_LY':
-                                                $badgeClass = 'badge-completed';
+                                                $badgeClass = 'bg-info text-dark';
                                                 $badgeText = 'Đã xử lý';
                                                 break;
                                         }
                                         ?>
                                         <span class="badge <?= $badgeClass ?>"><?= htmlspecialchars($badgeText) ?></span>
                                     </td>
-                                    <td class="text-center col-actions">
-                                        <a href="?route=hang-loi/detail&id=<?= urlencode($item['maDeXuat']) ?>" class="btn btn-ghost btn-sm" title="Xem chi tiết">
-                                            <i class="bi bi-eye"></i> Chi tiết
+                                    <td class="text-center">
+                                        <a href="?route=hang-loi/detail&id=<?= urlencode($item['maDeXuat']) ?>" class="btn btn-outline-primary btn-sm py-1 px-2" title="Xem chi tiết">
+                                            <i class="bi bi-eye me-1"></i> Chi tiết
                                         </a>
                                     </td>
                                 </tr>
@@ -194,4 +191,3 @@
         </div>
     </div>
 </div>
-

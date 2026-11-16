@@ -96,6 +96,17 @@ return [
             'write'       => ['QLK'],
         ],
 
+        // 6b. Quản lý thông tin sản phẩm (UC 2.2.2)
+        'products' => [
+            'name'        => 'Thông tin sản phẩm',
+            'description' => 'Quản lý danh mục nguyên vật liệu, thành phẩm, bao bì và trạng thái kinh doanh',
+            'group'       => 'KHO',
+            'icon'        => 'bi-boxes',
+            'default_url' => '?route=products/index',
+            'view'        => ['QLK', 'BGD', 'LKH'],
+            'write'       => ['QLK'],
+        ],
+
         // 7. Lệnh điều phối được giao (Dành riêng cho NVK và QLK giám sát)
         'lenh-dieu-phoi' => [
             'name'        => 'Lệnh điều phối được giao',

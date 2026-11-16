@@ -1,6 +1,6 @@
 <?php
 /**
- * View: Lập đề nghị mua NVL mới (Mẫu 03: Form lập chứng từ)
+ * View: Lập đề nghị mua NVL mới (Chuẩn KiotViet ERP)
  * @var array $approvedPlans Danh sách kế hoạch đã duyệt
  * @var array $allMaterials Danh sách tất cả NVL (để thêm ngoài kế hoạch)
  * @var string $selectedPlanId Mã kế hoạch đang chọn
@@ -16,44 +16,22 @@ $lyDo = $formData['lyDo'] ?? '';
 $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedItems;
 ?>
 
-<style>
-#proposalTable th {
-    padding: 12px 8px;
-    font-size: 11px;
-    white-space: nowrap;
-}
-#proposalTable td {
-    padding: 10px 8px;
-    font-size: 13px;
-    vertical-align: middle;
-}
-#proposalTable input.qty-input {
-    min-height: 36px;
-    height: 36px;
-    padding: 4px 8px;
-    width: 92px;
-    min-width: 90px;
-    display: inline-block;
-    font-weight: 600;
-    font-size: 13px;
-}
-</style>
-
-<div class="page-container">
-    <div class="page-header-box">
+<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <div class="breadcrumb-nav">
-                <a href="?route=de-nghi-mua/index">Kế hoạch</a>
-                <span class="sep">›</span>
-                <a href="?route=de-nghi-mua/index">Đề nghị mua NVL</a>
-                <span class="sep">›</span>
-                <span class="current">Lập đề nghị mua mới</span>
-            </div>
-            <h1 class="page-title">Lập đề nghị mua nguyên vật liệu</h1>
-            <p class="page-subtitle">Tính toán nhu cầu mua bổ sung theo công thức cân đối tồn khả dụng, tồn tối thiểu và hàng đang về</p>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kế hoạch</a></li>
+                    <li class="breadcrumb-item"><a href="?route=de-nghi-mua/index" class="text-decoration-none">Đề nghị mua NVL</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Lập đề nghị mới</li>
+                </ol>
+            </nav>
+            <h4 class="mb-0 fw-bold text-dark">Lập đề nghị mua nguyên vật liệu</h4>
+            <small class="text-muted">Tính toán nhu cầu mua bổ sung theo công thức cân đối tồn khả dụng, tồn tối thiểu và hàng đang về</small>
         </div>
-        <div class="header-actions">
-            <span class="badge badge-ongoing">ĐANG SOẠN THẢO</span>
+        <div>
+            <span class="badge bg-warning text-dark px-3 py-2">ĐANG SOẠN THẢO</span>
         </div>
     </div>
 
@@ -61,15 +39,15 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
         <?= Csrf::field() ?>
 
         <!-- THẺ 1: THÔNG TIN ĐỀ NGHỊ MUA -->
-        <div class="card mb-4">
-            <div class="card-head">
-                <div class="card-head-title"><i class="bi bi-info-circle"></i> 1. Thông tin chung đề nghị mua</div>
+        <div class="card shadow-sm border-0 mb-3">
+            <div class="card-header bg-white py-2 px-3 border-bottom">
+                <span class="fw-bold text-primary small"><i class="bi bi-info-circle me-1"></i> 1. THÔNG TIN CHUNG ĐỀ NGHỊ MUA</span>
             </div>
-            <div class="card-body">
-                <div class="form-grid grid-3">
-                    <div class="form-group">
-                        <label class="form-label font-weight-bold">Kế hoạch sản xuất <span class="text-danger">*</span></label>
-                        <select name="maKeHoach" id="planSelect" class="input" onchange="onPlanSelectChange(this.value)">
+            <div class="card-body p-3">
+                <div class="row g-3">
+                    <div class="col-md-5 col-sm-6">
+                        <label class="form-label small fw-semibold text-secondary mb-1">Kế hoạch sản xuất <span class="text-danger">*</span></label>
+                        <select name="maKeHoach" id="planSelect" class="form-select form-select-sm" onchange="onPlanSelectChange(this.value)">
                             <option value="">-- Chọn kế hoạch đã duyệt (hoặc ngoài kế hoạch) --</option>
                             <?php foreach ($approvedPlans as $p): ?>
                                 <option value="<?= htmlspecialchars($p['maKeHoach']) ?>" <?= $selectedPlanId === $p['maKeHoach'] ? 'selected' : '' ?>>
@@ -79,54 +57,53 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
                         </select>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label text-muted">Người lập đề nghị (Khóa)</label>
-                        <input type="text" class="input bg-light" value="<?= htmlspecialchars(($currentUser['hoTen'] ?? 'Lập kế hoạch') . ' (' . ($currentUser['chucDanh'] ?? 'LKH') . ')') ?>" readonly>
+                    <div class="col-md-4 col-sm-6">
+                        <label class="form-label small fw-semibold text-secondary mb-1">Người lập đề nghị</label>
+                        <input type="text" class="form-control form-control-sm bg-light" value="<?= htmlspecialchars(($currentUser['hoTen'] ?? 'Lập kế hoạch') . ' (' . ($currentUser['chucDanh'] ?? 'LKH') . ')') ?>" readonly>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label font-weight-bold">Ngày cần hàng <span class="text-danger">*</span></label>
-                        <input type="date" name="ngayCanHang" class="input" value="<?= htmlspecialchars($ngayCanHang) ?>" min="<?= date('Y-m-d') ?>" required>
+                    <div class="col-md-3 col-sm-6">
+                        <label class="form-label small fw-semibold text-secondary mb-1">Ngày cần hàng <span class="text-danger">*</span></label>
+                        <input type="date" name="ngayCanHang" class="form-control form-control-sm" value="<?= htmlspecialchars($ngayCanHang) ?>" min="<?= date('Y-m-d') ?>" required>
                     </div>
                 </div>
 
-                <div class="form-group mt-3">
-                    <label class="form-label">Lý do đề nghị mua</label>
-                    <textarea name="lyDo" class="input" rows="2" placeholder="Ghi chú mục đích mua bổ sung, phục vụ đơn hàng gấp..."><?= htmlspecialchars($lyDo) ?></textarea>
+                <div class="mt-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Lý do đề nghị mua</label>
+                    <textarea name="lyDo" class="form-control form-control-sm" rows="2" placeholder="Ghi chú mục đích mua bổ sung, phục vụ đơn hàng gấp..."><?= htmlspecialchars($lyDo) ?></textarea>
                 </div>
             </div>
         </div>
 
-        <!-- THẺ 2: DANH SÁCH NGUYÊN VẬT LIỆU ĐỀ NGHỊ -->
-        <div class="card mb-4">
-            <div class="card-head space-between">
-                <div class="card-head-title">
-                    <i class="bi bi-cart3"></i> 2. Danh sách nguyên vật liệu đề nghị mua
-                    <span class="badge badge-draft ml-2" id="itemCountBadge"><?= count($displayItems) ?> mặt hàng</span>
+        <!-- THẺ 2: DANH SÁCH NVL -->
+        <div class="card shadow-sm border-0 mb-3">
+            <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="fw-bold text-dark small"><i class="bi bi-cart3 me-1"></i> 2. DANH SÁCH NGUYÊN VẬT LIỆU ĐỀ NGHỊ MUA</span>
+                    <span class="badge bg-secondary ms-2" id="itemCountBadge"><?= count($displayItems) ?> mặt hàng</span>
                 </div>
                 <div>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="openAddNonPlanModal()">
-                        <i class="bi bi-plus-lg"></i> Thêm NVL ngoài kế hoạch
+                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="openAddNonPlanModal()">
+                        <i class="bi bi-plus-lg me-1"></i> Thêm NVL ngoài kế hoạch
                     </button>
                 </div>
             </div>
             <div class="card-body p-0">
-                <!-- Khung cuộn ngang độc lập để bảng không tràn thẻ card -->
-                <div class="table-wrapper">
-                    <table class="table mb-0" id="proposalTable" style="min-width: 920px; width: 100%;">
-                        <thead>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover align-middle mb-0" id="proposalTable" style="font-size: 13px;">
+                        <thead class="table-light fw-bold text-secondary">
                             <tr>
-                                <th style="width: 85px;">Mã SKU</th>
-                                <th style="min-width: 160px;">Tên nguyên vật liệu</th>
-                                <th class="text-right" style="width: 75px;">Nhu cầu SX</th>
-                                <th class="text-right" style="width: 75px;">Tồn khả dụng</th>
-                                <th class="text-right" style="width: 70px;">Tồn tối thiểu</th>
-                                <th class="text-right" style="width: 65px;">Đang về</th>
-                                <th class="text-right font-weight-bold text-info" style="width: 75px;">SL Đề xuất</th>
-                                <th class="text-right font-weight-bold" style="width: 105px;">SL Mua <span class="text-danger">*</span></th>
-                                <th class="text-right" style="width: 85px;">Đơn giá</th>
-                                <th class="text-right font-weight-bold" style="width: 110px;">Thành tiền</th>
-                                <th class="text-center col-actions" style="width: 40px;"></th>
+                                <th style="width: 100px;">Mã SKU</th>
+                                <th>Tên nguyên vật liệu</th>
+                                <th class="text-end" style="width: 90px;">Nhu cầu SX</th>
+                                <th class="text-end" style="width: 90px;">Khả dụng</th>
+                                <th class="text-end" style="width: 90px;">Tối thiểu</th>
+                                <th class="text-end" style="width: 90px;">Đang về</th>
+                                <th class="text-end fw-bold text-primary" style="width: 100px;">SL Đề xuất</th>
+                                <th class="text-end fw-bold" style="width: 120px;">SL Mua <span class="text-danger">*</span></th>
+                                <th class="text-end" style="width: 110px;">Đơn giá</th>
+                                <th class="text-end fw-bold" style="width: 130px;">Thành tiền</th>
+                                <th class="text-center" style="width: 50px;"></th>
                             </tr>
                         </thead>
                         <tbody id="tableBody">
@@ -142,7 +119,6 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
                                     foreach ($displayItems as $idx => $it): 
                                         $sku = $it['maSKU'];
                                         $slDeXuat = (float)($it['soLuongDeXuat'] ?? 0);
-                                        // Mặc định SL Mua = SL Đề xuất (5, 16, 38 với KHSX004)
                                         $slMua = isset($it['soLuongMua']) ? (float)$it['soLuongMua'] : $slDeXuat;
                                         $price = (float)($it['giaNhap'] ?? 0);
                                         $lineTotal = $slMua * $price;
@@ -163,39 +139,40 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
                                             <input type="hidden" name="items[<?= $idx ?>][ngoaiKeHoach]" value="<?= !empty($it['ngoaiKeHoach']) ? 1 : 0 ?>">
                                             <?php if (!empty($it['ngoaiKeHoach'])): ?>
                                                 <input type="hidden" name="items[<?= $idx ?>][lyDoRieng]" value="<?= htmlspecialchars($it['lyDoRieng'] ?? '') ?>">
-                                                <span class="badge badge-warning d-block mt-1">Ngoài KH</span>
+                                                <span class="badge bg-warning text-dark d-block mt-1">Ngoài KH</span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <div class="font-weight-bold" style="line-height: 1.3;"><?= htmlspecialchars($it['tenHang'] ?? '') ?></div>
+                                            <div class="fw-semibold text-dark"><?= htmlspecialchars($it['tenHang'] ?? '') ?></div>
                                             <small class="text-muted">ĐVT: <?= htmlspecialchars($it['donViTinh'] ?? 'kg') ?></small>
                                             <?php if ($slDeXuat <= 0 || !empty($it['canhBaoTonDu'])): ?>
-                                                <div class="alert alert-warning py-1 px-2 mt-1 mb-0" style="font-size: 11px; line-height: 1.3;">
-                                                    <i class="bi bi-exclamation-triangle"></i> <?= \App\Config\Messages::DNM_EXC_5_1_NOT_NEEDED ?>
+                                                <div class="alert alert-warning py-1 px-2 mt-1 mb-0 small">
+                                                    <i class="bi bi-exclamation-triangle me-1"></i> Tồn kho và hàng đang về đã đủ cho kế hoạch.
                                                 </div>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="text-right"><?= formatSo($it['nhuCauSX'] ?? 0) ?></td>
-                                        <td class="text-right"><?= formatSo($it['tonKhaDung'] ?? 0) ?></td>
-                                        <td class="text-right"><?= formatSo($it['tonToiThieu'] ?? 0) ?></td>
-                                        <td class="text-right"><?= formatSo($it['hangDangVe'] ?? 0) ?></td>
-                                        <td class="text-right font-weight-bold text-info">
+                                        <td class="text-end"><?= formatSo($it['nhuCauSX'] ?? 0) ?></td>
+                                        <td class="text-end"><?= formatSo($it['tonKhaDung'] ?? 0) ?></td>
+                                        <td class="text-end"><?= formatSo($it['tonToiThieu'] ?? 0) ?></td>
+                                        <td class="text-end"><?= formatSo($it['hangDangVe'] ?? 0) ?></td>
+                                        <td class="text-end fw-bold text-primary">
                                             <?= formatSo($slDeXuat) ?>
                                         </td>
-                                        <td class="text-right">
+                                        <td class="text-end">
                                             <input type="number" 
                                                    name="items[<?= $idx ?>][soLuongMua]" 
-                                                   class="input text-right qty-input" 
+                                                   class="form-control form-control-sm text-end fw-bold d-inline-block qty-input" 
                                                    min="0.01" 
                                                    step="0.01" 
                                                    value="<?= htmlspecialchars((string)$slMua) ?>" 
                                                    data-price="<?= $price ?>" 
                                                    oninput="recalcTotals()" 
+                                                   style="width: 100px;"
                                                    required>
                                         </td>
-                                        <td class="text-right text-muted"><?= formatSo($price, true) ?></td>
-                                        <td class="text-right font-weight-bold text-success line-total"><?= formatSo($lineTotal, true) ?></td>
-                                        <td class="text-center col-actions">
+                                        <td class="text-end text-muted"><?= formatSo($price, true) ?></td>
+                                        <td class="text-end fw-bold text-success line-total"><?= formatSo($lineTotal, true) ?></td>
+                                        <td class="text-center">
                                             <button type="button" class="btn btn-sm btn-link text-danger p-0" title="Xóa dòng" onclick="removeRow('row_<?= htmlspecialchars($sku) ?>')">
                                                 <i class="bi bi-trash"></i>
                                             </button>
@@ -204,13 +181,13 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
                                 <?php endforeach; ?>
                             <?php endif; ?>
                         </tbody>
-                        <tfoot>
-                            <tr class="bg-light font-weight-bold">
-                                <td colspan="8" class="text-right py-3" style="font-size: 0.95rem;">TỔNG TIỀN DỰ TOÁN MUA HÀNG:</td>
-                                <td colspan="2" class="text-right text-primary py-3" id="totalAmountText" style="font-size: 1.15rem; color: #1e40af;">
+                        <tfoot class="table-light">
+                            <tr>
+                                <td colspan="8" class="text-end fw-bold text-secondary">TỔNG TIỀN DỰ TOÁN MUA HÀNG:</td>
+                                <td colspan="2" class="text-end fw-bold text-primary fs-6" id="totalAmountText">
                                     <?= isset($tongTienAll) ? formatSo($tongTienAll, true) : '0 đ' ?>
                                 </td>
-                                <td class="col-actions"></td>
+                                <td></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -218,30 +195,30 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
             </div>
         </div>
 
-        <!-- THẺ 3: KIỂM TRA HỢP LỆ 4 TIÊU CHÍ -->
-        <div class="card mb-4" style="border-left: 4px solid var(--info-color);">
-            <div class="card-head">
-                <div class="card-head-title"><i class="bi bi-shield-check"></i> 3. Tiêu chuẩn thẩm định đề nghị mua</div>
+        <!-- THẺ 3: TIÊU CHUẨN THẨM ĐỊNH -->
+        <div class="card shadow-sm border-0 mb-3 border-start border-info border-4">
+            <div class="card-header bg-white py-2 px-3 border-bottom">
+                <span class="fw-bold text-primary small"><i class="bi bi-shield-check me-1"></i> 3. TIÊU CHUẨN THẨM ĐỊNH ĐỀ NGHỊ MUA</span>
             </div>
-            <div class="card-body">
-                <div class="form-grid grid-2">
-                    <div>
+            <div class="card-body p-3">
+                <div class="row g-2 small text-muted">
+                    <div class="col-md-6">
                         <div class="d-flex align-items-center mb-2">
-                            <i class="bi bi-check-circle-fill text-success mr-2"></i>
-                            <span>Công thức tính: <code>SL đề xuất = max(0, Nhu cầu SX + Tồn tối thiểu - Tồn khả dụng - Đang về)</code></span>
+                            <i class="bi bi-check-circle-fill text-success me-2"></i>
+                            <span>Công thức: <code>SL đề xuất = max(0, Nhu cầu SX + Tồn tối thiểu - Tồn khả dụng - Đang về)</code></span>
                         </div>
                         <div class="d-flex align-items-center">
-                            <i class="bi bi-check-circle-fill text-success mr-2"></i>
+                            <i class="bi bi-check-circle-fill text-success me-2"></i>
                             <span>Ngày cần hàng phải lớn hơn hoặc bằng ngày hiện tại</span>
                         </div>
                     </div>
-                    <div>
+                    <div class="col-md-6">
                         <div class="d-flex align-items-center mb-2">
-                            <i class="bi bi-check-circle-fill text-success mr-2"></i>
-                            <span>Số lượng mua mỗi dòng phải lớn hơn 0 (SL mua &gt; 0)</span>
+                            <i class="bi bi-check-circle-fill text-success me-2"></i>
+                            <span>Số lượng mua mỗi dòng phải lớn hơn 0</span>
                         </div>
                         <div class="d-flex align-items-center">
-                            <i class="bi bi-check-circle-fill text-success mr-2"></i>
+                            <i class="bi bi-check-circle-fill text-success me-2"></i>
                             <span>Mặt hàng ngoài kế hoạch phải có lý do giải trình</span>
                         </div>
                     </div>
@@ -249,16 +226,14 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
             </div>
         </div>
 
-        <!-- STICKY ACTION BAR -->
-        <div class="sticky-action-bar">
-            <div class="action-bar-left">
-                <a href="?route=de-nghi-mua/index" class="btn btn-light" onclick="return confirmCancel(event)">
-                    <i class="bi bi-x-circle"></i> Hủy bỏ (Esc)
+        <!-- BOTTOM TOOLBAR -->
+        <div class="card shadow-sm border-0 mt-3">
+            <div class="card-body p-2 d-flex justify-content-between align-items-center bg-white rounded">
+                <a href="?route=de-nghi-mua/index" class="btn btn-outline-secondary btn-sm" onclick="return confirmCancel(event)">
+                    <i class="bi bi-x-circle me-1"></i> Hủy bỏ (Esc)
                 </a>
-            </div>
-            <div class="action-bar-right">
-                <button type="submit" class="btn btn-primary" onclick="return confirmSubmit()">
-                    <i class="bi bi-send-check"></i> Lưu đề nghị mua (Ctrl+S)
+                <button type="submit" class="btn btn-success btn-sm px-3" onclick="return confirmSubmit()">
+                    <i class="bi bi-send-check me-1"></i> Lưu đề nghị mua (Ctrl+S)
                 </button>
             </div>
         </div>
@@ -266,7 +241,6 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
 </div>
 
 <script>
-// Bản đồ dữ liệu danh mục NVL để tra cứu đơn giá & ĐVT khi thêm ngoài kế hoạch
 const materialsMap = <?= json_encode(array_column($allMaterials, null, 'maSKU'), JSON_UNESCAPED_UNICODE) ?>;
 
 function onPlanSelectChange(planId) {
@@ -357,7 +331,7 @@ function openAddNonPlanModal() {
 
     var tr = document.createElement('tr');
     tr.id = 'row_' + sku;
-    tr.innerHTML = '<td><code>' + sku + '</code><span class="badge badge-warning d-block mt-1">Ngoài KH</span>' +
+    tr.innerHTML = '<td><code>' + sku + '</code><span class="badge bg-warning text-dark d-block mt-1">Ngoài KH</span>' +
         '<input type="hidden" name="items[' + idx + '][maSKU]" value="' + sku + '">' +
         '<input type="hidden" name="items[' + idx + '][tenHang]" value="' + defaultName.replace(/"/g, '&quot;') + '">' +
         '<input type="hidden" name="items[' + idx + '][donViTinh]" value="' + dvt + '">' +
@@ -369,13 +343,13 @@ function openAddNonPlanModal() {
         '<input type="hidden" name="items[' + idx + '][giaNhap]" value="' + price + '">' +
         '<input type="hidden" name="items[' + idx + '][ngoaiKeHoach]" value="1">' +
         '<input type="hidden" name="items[' + idx + '][lyDoRieng]" value="' + reason.replace(/"/g, '&quot;') + '"></td>' +
-        '<td><div class="font-weight-bold" style="line-height: 1.3;">' + defaultName + '</div><small class="text-muted">ĐVT: ' + dvt + '</small></td>' +
-        '<td class="text-right">0.00</td><td class="text-right">' + (mat ? parseFloat(mat.tonKhaDung).toFixed(2) : '0.00') + '</td>' +
-        '<td class="text-right">' + (mat ? parseFloat(mat.tonToiThieu).toFixed(2) : '0.00') + '</td><td class="text-right">' + (mat ? parseFloat(mat.hangDangVe).toFixed(2) : '0.00') + '</td>' +
-        '<td class="text-right font-weight-bold text-info">' + qty.toFixed(2) + '</td>' +
-        '<td class="text-right"><input type="number" min="0.01" step="0.01" name="items[' + idx + '][soLuongMua]" class="input text-right qty-input" value="' + qty + '" data-price="' + price + '" oninput="recalcTotals()" required></td>' +
-        '<td class="text-right text-muted">' + Math.round(price).toLocaleString('vi-VN') + ' đ</td>' +
-        '<td class="text-right font-weight-bold text-success line-total">' + Math.round(lineTotal).toLocaleString('vi-VN') + ' đ</td>' +
+        '<td><div class="fw-semibold text-dark">' + defaultName + '</div><small class="text-muted">ĐVT: ' + dvt + '</small></td>' +
+        '<td class="text-end">0.00</td><td class="text-end">' + (mat ? parseFloat(mat.tonKhaDung).toFixed(2) : '0.00') + '</td>' +
+        '<td class="text-end">' + (mat ? parseFloat(mat.tonToiThieu).toFixed(2) : '0.00') + '</td><td class="text-end">' + (mat ? parseFloat(mat.hangDangVe).toFixed(2) : '0.00') + '</td>' +
+        '<td class="text-end fw-bold text-primary">' + qty.toFixed(2) + '</td>' +
+        '<td class="text-end"><input type="number" min="0.01" step="0.01" name="items[' + idx + '][soLuongMua]" class="form-control form-control-sm text-end fw-bold d-inline-block qty-input" value="' + qty + '" data-price="' + price + '" oninput="recalcTotals()" style="width: 100px;" required></td>' +
+        '<td class="text-end text-muted">' + Math.round(price).toLocaleString('vi-VN') + ' đ</td>' +
+        '<td class="text-end fw-bold text-success line-total">' + Math.round(lineTotal).toLocaleString('vi-VN') + ' đ</td>' +
         '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" title="Xóa dòng" onclick="removeRow(\'row_' + sku + '\')"><i class="bi bi-trash"></i></button></td>';
 
     tbody.appendChild(tr);
@@ -385,20 +359,20 @@ function openAddNonPlanModal() {
 function confirmSubmit() {
     var dateInput = document.querySelector('input[name="ngayCanHang"]');
     if (!dateInput || !dateInput.value) {
-        alert('<?= \App\Config\Messages::DNM_EXC_8_1_INVALID ?>');
+        alert('Vui lòng nhập ngày cần hàng hợp lệ!');
         if (dateInput) dateInput.focus();
         return false;
     }
     var rows = document.querySelectorAll('#tableBody tr:not(#emptyRow)');
     if (rows.length === 0) {
-        alert('<?= \App\Config\Messages::DNM_EXC_8_1_INVALID ?>');
+        alert('Danh sách đề nghị mua không được để trống!');
         return false;
     }
     var inputs = document.querySelectorAll('.qty-input');
     for (var i = 0; i < inputs.length; i++) {
         var val = parseFloat(inputs[i].value);
         if (isNaN(val) || val <= 0) {
-            alert('<?= \App\Config\Messages::DNM_EXC_8_1_INVALID ?>');
+            alert('Số lượng mua mỗi dòng phải lớn hơn 0!');
             inputs[i].focus();
             return false;
         }
@@ -407,7 +381,7 @@ function confirmSubmit() {
 }
 
 function confirmCancel(e) {
-    if (!confirm('<?= \App\Config\Messages::DNM_CONFIRM_CANCEL ?>')) {
+    if (!confirm('Bạn có chắc chắn muốn hủy bỏ thao tác này?')) {
         e.preventDefault();
         return false;
     }
@@ -423,7 +397,7 @@ document.addEventListener('keydown', function(e) {
         }
     }
     if (e.key === 'Escape') {
-        if (confirm('<?= \App\Config\Messages::DNM_CONFIRM_CANCEL ?>')) {
+        if (confirm('Bạn có chắc chắn muốn hủy bỏ thao tác này?')) {
             window.location.href = '?route=de-nghi-mua/index';
         }
     }

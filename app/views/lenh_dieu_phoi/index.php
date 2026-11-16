@@ -1,6 +1,6 @@
 <?php
 /**
- * View: Lệnh điều phối được giao (Mẫu 01: Tra cứu / Danh sách dành cho NVK)
+ * View: Lệnh điều phối được giao (Chuẩn KiotViet ERP)
  * @var array $orders Danh sách lệnh điều phối
  * @var string $trangThai Trạng thái lọc
  * @var string $userRole Vai trò người dùng (NVK, QLK)
@@ -10,34 +10,36 @@
 use App\Core\Csrf;
 ?>
 
-<div class="page-container">
-    <div class="page-header-box">
+<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <div class="breadcrumb-nav">
-                <a href="?route=dashboard/index">Kho vận</a>
-                <span class="sep">›</span>
-                <span class="current">Lệnh điều phối được giao</span>
-            </div>
-            <h1 class="page-title">Nhiệm vụ bốc dỡ & xếp dỡ hàng vào ô kệ</h1>
-            <p class="page-subtitle">Danh sách các lệnh điều phối kho được giao cho nhân viên kho bốc xếp và lưu kho chính xác</p>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Lệnh điều phối được giao</li>
+                </ol>
+            </nav>
+            <h4 class="mb-0 fw-bold text-dark">Nhiệm vụ bốc dỡ & xếp dỡ hàng vào ô kệ</h4>
+            <small class="text-muted">Danh sách các lệnh điều phối kho được giao cho nhân viên kho bốc xếp và lưu kho chính xác</small>
         </div>
-        <div class="header-actions">
-            <span class="badge badge-ongoing">BỐC XẾP & LƯU KHO</span>
+        <div>
+            <span class="badge bg-primary px-3 py-2">BỐC XẾP & LƯU KHO</span>
         </div>
     </div>
 
-    <!-- BỘ LỌC TRẠNG THÁI -->
-    <div class="card mb-4">
-        <div class="card-head">
-            <div class="card-head-title"><i class="bi bi-funnel"></i> Lọc trạng thái lệnh</div>
+    <!-- BỘ LỌC TÌM KIẾM -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom">
+            <span class="fw-bold text-primary small"><i class="bi bi-funnel me-1"></i> LỌC TRẠNG THÁI LỆNH</span>
         </div>
-        <div class="card-body">
-            <form method="GET" action="" class="form-grid grid-3 align-items-end">
+        <div class="card-body p-3">
+            <form method="GET" action="" class="row g-2 align-items-end">
                 <input type="hidden" name="route" value="lenh-dieu-phoi/index">
 
-                <div class="form-group">
-                    <label class="form-label">Trạng thái thực hiện</label>
-                    <select name="trangThai" class="input">
+                <div class="col-md-6 col-sm-8">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Trạng thái thực hiện</label>
+                    <select name="trangThai" class="form-select form-select-sm">
                         <option value="">-- Tất cả trạng thái --</option>
                         <option value="CHO_THUC_HIEN" <?= $trangThai === 'CHO_THUC_HIEN' ? 'selected' : '' ?>>Chờ thực hiện (Chưa nhận lệnh)</option>
                         <option value="DANG_THUC_HIEN" <?= $trangThai === 'DANG_THUC_HIEN' ? 'selected' : '' ?>>Đang thực hiện (Đã nhận lệnh)</option>
@@ -45,41 +47,41 @@ use App\Core\Csrf;
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <button type="submit" class="btn btn-primary mr-2"><i class="bi bi-search"></i> Lọc dữ liệu</button>
-                    <a href="?route=lenh-dieu-phoi/index" class="btn btn-secondary">Đặt lại</a>
+                <div class="col-md-3 col-sm-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-search me-1"></i> Lọc</button>
+                    <a href="?route=lenh-dieu-phoi/index" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-counterclockwise"></i></a>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- BẢNG DANH SÁCH LỆNH ĐIỀU PHỐI -->
-    <div class="card mb-4">
-        <div class="card-head space-between">
-            <div class="card-head-title">
-                <i class="bi bi-card-checklist"></i> Danh sách lệnh điều phối
-                <span class="badge badge-draft ml-2"><?= count($orders) ?> lệnh</span>
+    <!-- KẾT QUẢ TRA CỨU -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+            <div>
+                <span class="fw-bold text-dark small"><i class="bi bi-card-checklist me-1"></i> DANH SÁCH LỆNH ĐIỀU PHỐI</span>
+                <span class="badge bg-primary ms-2"><?= count($orders) ?> lệnh</span>
             </div>
             <div>
-                <button type="button" class="btn btn-light btn-sm" onclick="alert('Tính năng In danh sách: Đang phát triển')">
-                    <i class="bi bi-printer"></i> In danh sách
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                    <i class="bi bi-printer me-1"></i> In
                 </button>
             </div>
         </div>
         <div class="card-body p-0">
-            <div class="table-wrapper">
-                <table class="table">
-                    <thead>
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                    <thead class="table-light fw-bold text-secondary">
                         <tr>
                             <th style="width: 140px;">Mã Lệnh ĐP</th>
                             <th>Phiếu nhập nguồn</th>
-                            <th class="col-text-long">Kho thực hiện</th>
+                            <th>Kho thực hiện</th>
                             <th>Ngày phát lệnh</th>
                             <th class="text-center">Số vị trí</th>
-                            <th class="text-right">Tổng số lượng</th>
+                            <th class="text-end">Tổng số lượng</th>
                             <th>Nhân viên thực hiện</th>
-                            <th class="text-center" style="width: 130px;">Trạng thái</th>
-                            <th class="text-center col-actions" style="width: 170px;">Thao tác</th>
+                            <th class="text-center" style="width: 140px;">Trạng thái</th>
+                            <th class="text-center" style="width: 180px;">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -95,41 +97,41 @@ use App\Core\Csrf;
                                 <tr>
                                     <td><strong class="text-primary"><?= htmlspecialchars($o['maLenhDieuPhoi']) ?></strong></td>
                                     <td>
-                                        <a href="?route=dieu-phoi/detail&id=<?= urlencode($o['maPhieuNhap']) ?>" class="font-weight-bold">
+                                        <a href="?route=dieu-phoi/detail&id=<?= urlencode($o['maPhieuNhap']) ?>" class="fw-bold text-decoration-none">
                                             <?= htmlspecialchars($o['maPhieuNhap']) ?>
                                         </a>
                                     </td>
-                                    <td class="col-text-long">
-                                        <span><?= htmlspecialchars($o['tenKho']) ?></span>
+                                    <td>
+                                        <span class="fw-semibold text-dark"><?= htmlspecialchars($o['tenKho']) ?></span>
                                         <small class="text-muted d-block"><?= htmlspecialchars($o['maKho']) ?></small>
                                     </td>
                                     <td><?= date('d/m/Y H:i', strtotime($o['ngayPhatLenh'])) ?></td>
                                     <td class="text-center">
-                                        <span class="badge badge-light"><?= (int)$o['soViTri'] ?> vị trí</span>
+                                        <span class="badge bg-secondary"><?= (int)$o['soViTri'] ?> vị trí</span>
                                     </td>
-                                    <td class="text-right font-weight-bold"><?= formatSo($o['tongSoLuong']) ?></td>
+                                    <td class="text-end fw-bold"><?= formatSo($o['tongSoLuong']) ?></td>
                                     <td><?= htmlspecialchars($o['tenNhanVienThucHien'] ?? $o['maNhanVienThucHien']) ?></td>
                                     <td class="text-center">
                                         <?php if ($o['trangThai'] === 'CHO_THUC_HIEN'): ?>
-                                            <span class="badge badge-pending">Chờ thực hiện</span>
+                                            <span class="badge bg-warning text-dark">Chờ thực hiện</span>
                                         <?php elseif ($o['trangThai'] === 'DANG_THUC_HIEN'): ?>
-                                            <span class="badge badge-ongoing">Đang thực hiện</span>
+                                            <span class="badge bg-info text-dark">Đang thực hiện</span>
                                         <?php elseif ($o['trangThai'] === 'HOAN_THANH'): ?>
-                                            <span class="badge badge-completed">Hoàn thành</span>
+                                            <span class="badge bg-success">Hoàn thành</span>
                                         <?php else: ?>
-                                            <span class="badge badge-failed"><?= htmlspecialchars($o['trangThai']) ?></span>
+                                            <span class="badge bg-secondary"><?= htmlspecialchars($o['trangThai']) ?></span>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="text-center col-actions">
-                                        <a href="?route=lenh-dieu-phoi/detail&id=<?= urlencode($o['maLenhDieuPhoi']) ?>" class="btn btn-secondary btn-sm mr-1">
-                                            <i class="bi bi-eye"></i> Chi tiết
+                                    <td class="text-center">
+                                        <a href="?route=lenh-dieu-phoi/detail&id=<?= urlencode($o['maLenhDieuPhoi']) ?>" class="btn btn-outline-primary btn-sm py-1 px-2">
+                                            <i class="bi bi-eye me-1"></i> Chi tiết
                                         </a>
                                         <?php if ($o['trangThai'] === 'CHO_THUC_HIEN' && $canConfirm): ?>
-                                            <form method="POST" action="?route=lenh-dieu-phoi/confirm" style="display: inline-block;">
+                                            <form method="POST" action="?route=lenh-dieu-phoi/confirm" class="d-inline-block ms-1">
                                                 <?= Csrf::field() ?>
                                                 <input type="hidden" name="maLenhDieuPhoi" value="<?= htmlspecialchars($o['maLenhDieuPhoi']) ?>">
-                                                <button type="submit" class="btn btn-success btn-sm" onclick="return confirm('Xác nhận đã nhận lệnh và bắt đầu xếp dỡ hàng vào ô kệ?')">
-                                                    <i class="bi bi-check2"></i> Nhận lệnh
+                                                <button type="submit" class="btn btn-success btn-sm py-1 px-2" onclick="return confirm('Xác nhận đã nhận lệnh và bắt đầu xếp dỡ hàng vào ô kệ?')">
+                                                    <i class="bi bi-check2 me-1"></i> Nhận lệnh
                                                 </button>
                                             </form>
                                         <?php endif; ?>
@@ -143,4 +145,3 @@ use App\Core\Csrf;
         </div>
     </div>
 </div>
-

@@ -1,20 +1,37 @@
-# Configuration
-config/config.php
+# ==========================================
+# CẤU HÌNH THƯ MỤC & FILE LOẠI TRỪ (GITIGNORE)
+# Marvel WMS - Enterprise Core
+# ==========================================
 
-# Storage & Logs
+# 1. Môi trường & Cấu hình cục bộ
+.env
+.env.*
+config/config.php
+!config/config.example.php
+
+# 2. Thư viện phụ thuộc (Dependencies)
+vendor/
+node_modules/
+
+# 3. Storage, Cache & Logs
 storage/*
 !storage/.gitkeep
 *.log
 *.tmp
+cookies.txt
+session*
 
-# OS & IDE & Temp
+# 4. Hệ điều hành & IDE cục bộ
 .DS_Store
 Thumbs.db
+desktop.ini
 .idea/
 .vscode/
 .chrome_temp/
+*.sublime-project
+*.sublime-workspace
 
-# File quy trình làm việc với AI agent, không đưa lên repo
+# 5. File tài liệu nội bộ / tạm thời của AI Agent
 docs/AGENT_RULES.md
 docs/PROMPTS.md
 docs/PROGRESS.md

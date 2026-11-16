@@ -8,6 +8,7 @@ use App\Controllers\UiKitController;
 use App\Controllers\ErrorController;
 use App\Controllers\DeNghiMuaController;
 use App\Controllers\LenhSanXuatController;
+use App\Controllers\KeHoachSanXuatController;
 use App\Controllers\PhanBoController;
 use App\Controllers\DieuPhoiController;
 use App\Controllers\KiemKeController;
@@ -15,6 +16,7 @@ use App\Controllers\HangLoiController;
 use App\Controllers\LenhDieuPhoiController;
 use App\Controllers\TaiKhoanController;
 use App\Controllers\NhatKyController;
+use App\Controllers\MatHangController;
 
 /**
  * Router điều hướng request dựa trên mảng whitelist cố định.
@@ -41,6 +43,10 @@ class Router
         'error/not-found'       => [ErrorController::class, 'notFound'],
 
         // Phân hệ Kế hoạch
+        'ke-hoach-san-xuat/index'   => [KeHoachSanXuatController::class, 'index'],
+        'ke-hoach-san-xuat/create'  => [KeHoachSanXuatController::class, 'create'],
+        'ke-hoach-san-xuat/store'   => [KeHoachSanXuatController::class, 'store'],
+        'ke-hoach-san-xuat/detail'  => [KeHoachSanXuatController::class, 'detail'],
         'de-nghi-mua/index'     => [DeNghiMuaController::class, 'index'],
         'de-nghi-mua/create'    => [DeNghiMuaController::class, 'create'],
         'de-nghi-mua/detail'    => [DeNghiMuaController::class, 'detail'],
@@ -66,6 +72,16 @@ class Router
         'lenh-dieu-phoi/index'   => [LenhDieuPhoiController::class, 'index'],
         'lenh-dieu-phoi/detail'  => [LenhDieuPhoiController::class, 'detail'],
         'lenh-dieu-phoi/confirm' => [LenhDieuPhoiController::class, 'confirm'],
+
+        // Phân hệ Sản phẩm & Danh mục (UC 2.2.2)
+        'products/index'        => [MatHangController::class, 'index'],
+        'products/create'       => [MatHangController::class, 'create'],
+        'products/store'        => [MatHangController::class, 'store'],
+        'products/edit'         => [MatHangController::class, 'edit'],
+        'products/update'       => [MatHangController::class, 'update'],
+        'products/show'         => [MatHangController::class, 'show'],
+        'products/detail'       => [MatHangController::class, 'show'],
+        'products/deactivate'   => [MatHangController::class, 'deactivate'],
 
         // Phân hệ Hệ thống
         'tai-khoan/index'       => [TaiKhoanController::class, 'index'],

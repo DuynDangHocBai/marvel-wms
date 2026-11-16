@@ -1,6 +1,6 @@
 <?php
 /**
- * View: Chi tiết đề nghị mua nguyên vật liệu (Mẫu 02: Modal chi tiết chỉ đọc kèm KPI & Bảng mặt hàng)
+ * View: Chi tiết đề nghị mua nguyên vật liệu (Chuẩn KiotViet ERP)
  * @var array $proposal Thông tin đề nghị mua và danh sách NVL
  * @var bool $canCancel Quyền hủy đề nghị
  */
@@ -10,138 +10,171 @@ $tongTien = (float)($proposal['tongTienDuKien'] ?? 0);
 $tongSL = (float)($proposal['tongSoLuongMua'] ?? 0);
 $soMatHang = count($items);
 
-$badgeClass = 'badge-draft';
+$badgeClass = 'bg-secondary';
 $badgeText = $proposal['trangThai'] ?? 'CHO_DUYET';
 switch ($proposal['trangThai']) {
     case 'CHO_DUYET':
-        $badgeClass = 'badge-pending';
+        $badgeClass = 'bg-warning text-dark';
         $badgeText = 'Chờ duyệt';
         break;
     case 'DA_DUYET':
-        $badgeClass = 'badge-passed';
+        $badgeClass = 'bg-success';
         $badgeText = 'Đã duyệt';
         break;
     case 'TU_CHOI':
-        $badgeClass = 'badge-failed';
+        $badgeClass = 'bg-danger';
         $badgeText = 'Từ chối';
         break;
     case 'DA_HUY':
-        $badgeClass = 'badge-draft';
+        $badgeClass = 'bg-secondary';
         $badgeText = 'Đã hủy';
         break;
     case 'DA_LAP_DON_MUA':
-        $badgeClass = 'badge-completed';
+        $badgeClass = 'bg-primary';
         $badgeText = 'Đã lập đơn mua';
         break;
 }
 ?>
 
-<div class="page-container">
-    <div class="page-header-box">
+<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <div class="breadcrumb-nav">
-                <a href="?route=de-nghi-mua/index">Kho vận</a>
-                <span class="sep">›</span>
-                <a href="?route=de-nghi-mua/index">Đề nghị mua NVL</a>
-                <span class="sep">›</span>
-                <span class="current"><?= $maDN ?></span>
-            </div>
-            <h1 class="page-title">Đề nghị mua: <?= $maDN ?></h1>
-            <p class="page-subtitle">Chi tiết nhu cầu vật tư dự toán phục vụ sản xuất bánh kẹo và cân đối tồn kho</p>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item"><a href="?route=de-nghi-mua/index" class="text-decoration-none">Đề nghị mua NVL</a></li>
+                    <li class="breadcrumb-item active" aria-current="page"><?= $maDN ?></li>
+                </ol>
+            </nav>
+            <h4 class="mb-0 fw-bold text-dark">Đề nghị mua: <?= $maDN ?></h4>
+            <small class="text-muted">Chi tiết nhu cầu vật tư dự toán phục vụ sản xuất bánh kẹo và cân đối tồn kho</small>
         </div>
-        <div class="header-actions">
-            <span class="badge <?= $badgeClass ?>"><?= htmlspecialchars($badgeText) ?></span>
-            <button type="button" class="btn btn-secondary btn-sm ml-2" onclick="alert('Tính năng In phiếu đang phát triển!');">
-                <i class="bi bi-printer"></i> In phiếu
+        <div class="d-flex gap-2 align-items-center">
+            <span class="badge <?= $badgeClass ?> px-3 py-2"><?= htmlspecialchars($badgeText) ?></span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> In phiếu
             </button>
-            <a href="?route=de-nghi-mua/index" class="btn btn-secondary btn-sm ml-2">
-                <i class="bi bi-arrow-left"></i> Quay lại danh sách
+            <a href="?route=de-nghi-mua/index" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
             </a>
         </div>
     </div>
 
-    <!-- 3 THẺ KPI THEO MẪU 02 -->
-    <div class="form-grid grid-3 mb-4">
-        <div class="kpi-card">
-            <div class="kpi-label"><i class="bi bi-cash-stack text-success"></i> TỔNG TIỀN DỰ TOÁN</div>
-            <div class="kpi-value text-success"><?= formatSo($tongTien, true) ?></div>
-            <div class="kpi-sub text-muted">Dựa trên giá nhập danh mục NVL</div>
+    <!-- 3 THẺ KPI -->
+    <div class="row g-3 mb-3">
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 border-start border-success border-4">
+                <div class="card-body p-3">
+                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
+                        <i class="bi bi-cash-stack text-success me-1"></i> TỔNG TIỀN DỰ TOÁN
+                    </small>
+                    <h3 class="fw-bold text-success mb-1"><?= formatSo($tongTien, true) ?></h3>
+                    <small class="text-muted">Dựa trên giá nhập danh mục NVL</small>
+                </div>
+            </div>
         </div>
-        <div class="kpi-card">
-            <div class="kpi-label"><i class="bi bi-box-seam text-primary"></i> TỔNG SỐ LƯỢNG MUA</div>
-            <div class="kpi-value text-primary"><?= formatSo($tongSL) ?></div>
-            <div class="kpi-sub text-muted">Tổng khối lượng / đơn vị nguyên vật liệu</div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 border-start border-primary border-4">
+                <div class="card-body p-3">
+                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
+                        <i class="bi bi-box-seam text-primary me-1"></i> TỔNG SỐ LƯỢNG MUA
+                    </small>
+                    <h3 class="fw-bold text-primary mb-1"><?= formatSo($tongSL) ?></h3>
+                    <small class="text-muted">Tổng đơn vị nguyên vật liệu</small>
+                </div>
+            </div>
         </div>
-        <div class="kpi-card">
-            <div class="kpi-label"><i class="bi bi-list-check text-info"></i> SỐ MẶT HÀNG</div>
-            <div class="kpi-value text-info"><?= $soMatHang ?></div>
-            <div class="kpi-sub text-muted">Mặt hàng NVL cần thu mua</div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 border-start border-info border-4">
+                <div class="card-body p-3">
+                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
+                        <i class="bi bi-list-check text-info me-1"></i> SỐ MẶT HÀNG
+                    </small>
+                    <h3 class="fw-bold text-dark mb-1"><?= $soMatHang ?></h3>
+                    <small class="text-muted">Mặt hàng NVL cần thu mua</small>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- THÔNG TIN CHUNG (LƯỚI 2 CỘT MẪU 02) -->
-    <div class="card mb-4">
-        <div class="card-head">
-            <div class="card-head-title"><i class="bi bi-info-circle"></i> Thông tin chung đề nghị mua</div>
+    <!-- THÔNG TIN CHUNG -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-primary small"><i class="bi bi-info-circle me-1"></i> THÔNG TIN CHUNG ĐỀ NGHỊ MUA</span>
             <?php if ($proposal['trangThai'] === 'CHO_DUYET' && $canCancel): ?>
-                <button type="button" class="btn btn-danger btn-sm" onclick="showCancelModal()">
-                    <i class="bi bi-x-circle"></i> Hủy đề nghị này
+                <button type="button" class="btn btn-outline-danger btn-sm" onclick="showCancelModal()">
+                    <i class="bi bi-x-circle me-1"></i> Hủy đề nghị này
                 </button>
             <?php endif; ?>
         </div>
-        <div class="card-body">
-            <div class="form-grid grid-2">
-                <div>
-                    <p class="mb-2"><strong>Mã chứng từ:</strong> <span class="text-primary font-weight-bold"><?= $maDN ?></span></p>
-                    <p class="mb-2"><strong>Kế hoạch sản xuất:</strong> 
-                        <?php if (!empty($proposal['maKeHoach'])): ?>
-                            <span class="badge badge-subtle"><?= htmlspecialchars($proposal['maKeHoach']) ?></span>
-                        <?php else: ?>
-                            <span class="text-muted">Mua bổ sung tự do (Không theo KHSX)</span>
-                        <?php endif; ?>
-                    </p>
-                    <p class="mb-2"><strong>Người lập:</strong> <?= htmlspecialchars($proposal['tenNhanVienLap'] ?? $proposal['maNhanVienLap'] ?? 'Chưa rõ') ?> (Bộ phận Kế hoạch)</p>
+        <div class="card-body p-3">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Mã chứng từ:</span>
+                        <strong class="text-primary"><?= $maDN ?></strong>
+                    </div>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Kế hoạch SX:</span>
+                        <span>
+                            <?php if (!empty($proposal['maKeHoach'])): ?>
+                                <span class="badge bg-light text-dark border"><?= htmlspecialchars($proposal['maKeHoach']) ?></span>
+                            <?php else: ?>
+                                <span class="text-muted">Mua tự do</span>
+                            <?php endif; ?>
+                        </span>
+                    </div>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Người lập:</span>
+                        <span class="fw-semibold text-dark"><?= htmlspecialchars($proposal['tenNhanVienLap'] ?? $proposal['maNhanVienLap'] ?? 'Chưa rõ') ?></span>
+                    </div>
                 </div>
-                <div>
-                    <p class="mb-2"><strong>Ngày lập:</strong> <?= date('d/m/Y H:i', strtotime($proposal['ngayLap'])) ?></p>
-                    <p class="mb-2"><strong>Ngày cần hàng:</strong> <span class="text-danger font-weight-bold"><?= date('d/m/Y', strtotime($proposal['ngayCanHang'])) ?></span></p>
-                    <p class="mb-2"><strong>Lý do / Mục đích:</strong> <?= htmlspecialchars($proposal['lyDo'] ?? 'Cung cấp NVL cho kế hoạch sản xuất') ?></p>
+                <div class="col-md-6">
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Ngày lập:</span>
+                        <span><?= date('d/m/Y H:i', strtotime($proposal['ngayLap'])) ?></span>
+                    </div>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Ngày cần hàng:</span>
+                        <span class="text-danger fw-bold"><?= date('d/m/Y', strtotime($proposal['ngayCanHang'])) ?></span>
+                    </div>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Lý do / Mục đích:</span>
+                        <span class="text-muted"><?= htmlspecialchars($proposal['lyDo'] ?? 'Cung cấp NVL cho kế hoạch sản xuất') ?></span>
+                    </div>
                 </div>
             </div>
 
-            <!-- HỘP QUY TẮC NGHIỆP VỤ -->
-            <div class="alert alert-info mt-3 mb-0" style="font-size: 0.88rem; background: var(--bg-surface-soft, #f8fafc); border-left: 4px solid var(--primary, #0284c7); padding: 12px 16px; border-radius: 4px;">
-                <div class="font-weight-bold text-dark mb-1"><i class="bi bi-calculator"></i> Quy tắc nghiệp vụ tính số lượng đề xuất:</div>
-                <div class="text-muted">
-                    <code>Số lượng đề xuất = MAX(0, Nhu cầu SX + Tồn tối thiểu - Tồn khả dụng - Đang về)</code>.<br>
-                    Tồn khả dụng đã trừ giữ chỗ từ các lệnh sản xuất khác (<code>tonKhaDung = soLuongThucTe - soLuongGiuCho</code>).
-                </div>
+            <div class="alert alert-info py-2 small mt-3 mb-0">
+                <strong><i class="bi bi-calculator me-1"></i> Quy tắc tính toán:</strong>
+                <code>Số lượng đề xuất = MAX(0, Nhu cầu SX + Tồn tối thiểu - Tồn khả dụng - Đang về)</code>. Tồn khả dụng đã trừ giữ chỗ từ các lệnh sản xuất khác.
             </div>
         </div>
     </div>
 
-    <!-- DANH SÁCH CHI TIẾT CÁC MẶT HÀNG MUA -->
-    <div class="card">
-        <div class="card-head">
-            <div class="card-head-title"><i class="bi bi-cart3"></i> Danh mục nguyên vật liệu chi tiết (<?= $soMatHang ?> mặt hàng)</div>
+    <!-- DANH MỤC NGUYÊN VẬT LIỆU -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom">
+            <span class="fw-bold text-dark small"><i class="bi bi-cart3 me-1"></i> DANH MỤC NGUYÊN VẬT LIỆU CHI TIẾT (<?= $soMatHang ?> MẶT HÀNG)</span>
         </div>
         <div class="card-body p-0">
-            <div class="table-wrapper">
-                <table class="table mb-0">
-                    <thead>
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                    <thead class="table-light fw-bold text-secondary">
                         <tr>
-                            <th style="width: 50px;" class="text-center">#</th>
+                            <th style="width: 50px;" class="text-center">STT</th>
                             <th style="width: 110px;">Mã SKU</th>
                             <th>Tên nguyên vật liệu</th>
                             <th class="text-center" style="width: 70px;">ĐVT</th>
-                            <th class="text-right" style="width: 95px;">Nhu cầu SX</th>
-                            <th class="text-right" style="width: 95px;">Tồn K.Dụng</th>
-                            <th class="text-right" style="width: 95px;">Tồn tối thiểu</th>
-                            <th class="text-right" style="width: 95px;">Đang về</th>
-                            <th class="text-right text-muted" style="width: 95px;">SL Đề xuất</th>
-                            <th class="text-right text-primary font-weight-bold" style="width: 105px;">SL Đặt mua</th>
-                            <th class="text-right" style="width: 105px;">Đơn giá</th>
-                            <th class="text-right" style="width: 125px;">Thành tiền</th>
+                            <th class="text-end" style="width: 95px;">Nhu cầu SX</th>
+                            <th class="text-end" style="width: 95px;">Khả dụng</th>
+                            <th class="text-end" style="width: 95px;">Tối thiểu</th>
+                            <th class="text-end" style="width: 95px;">Đang về</th>
+                            <th class="text-end text-muted" style="width: 95px;">SL Đề xuất</th>
+                            <th class="text-end text-primary fw-bold" style="width: 110px;">SL Đặt mua</th>
+                            <th class="text-end" style="width: 110px;">Đơn giá</th>
+                            <th class="text-end fw-bold" style="width: 130px;">Thành tiền</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -158,35 +191,35 @@ switch ($proposal['trangThai']) {
                                 <tr>
                                     <td class="text-center text-muted"><?= $idx + 1 ?></td>
                                     <td>
-                                        <span class="font-weight-bold"><?= htmlspecialchars($it['maSKU']) ?></span>
+                                        <code><?= htmlspecialchars($it['maSKU']) ?></code>
                                         <?php if ($isExtra): ?>
-                                            <br><span class="badge badge-warning" style="font-size: 0.7rem;">Ngoài KHSX</span>
+                                            <span class="badge bg-warning text-dark d-block mt-1">Ngoài KHSX</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="col-text-long">
+                                    <td class="fw-semibold text-dark">
                                         <?= htmlspecialchars($it['tenHang'] ?? '') ?>
                                     </td>
                                     <td class="text-center"><?= htmlspecialchars($it['donViTinh'] ?? '') ?></td>
-                                    <td class="text-right"><?= formatSo((float)($it['nhuCauSX'] ?? 0)) ?></td>
-                                    <td class="text-right"><?= formatSo((float)($it['tonKhaDung'] ?? 0)) ?></td>
-                                    <td class="text-right"><?= formatSo((float)($it['tonToiThieu'] ?? 0)) ?></td>
-                                    <td class="text-right"><?= formatSo((float)($it['hangDangVe'] ?? 0)) ?></td>
-                                    <td class="text-right text-muted"><?= formatSo((float)($it['soLuongDeXuat'] ?? 0)) ?></td>
-                                    <td class="text-right text-primary font-weight-bold" style="font-size: 1rem;">
+                                    <td class="text-end"><?= formatSo((float)($it['nhuCauSX'] ?? 0)) ?></td>
+                                    <td class="text-end"><?= formatSo((float)($it['tonKhaDung'] ?? 0)) ?></td>
+                                    <td class="text-end"><?= formatSo((float)($it['tonToiThieu'] ?? 0)) ?></td>
+                                    <td class="text-end"><?= formatSo((float)($it['hangDangVe'] ?? 0)) ?></td>
+                                    <td class="text-end text-muted"><?= formatSo((float)($it['soLuongDeXuat'] ?? 0)) ?></td>
+                                    <td class="text-end text-primary fw-bold">
                                         <?= formatSo((float)($it['soLuongMua'] ?? 0)) ?>
                                     </td>
-                                    <td class="text-right text-muted"><?= formatSo((float)($it['giaNhap'] ?? 0), true) ?></td>
-                                    <td class="text-right font-weight-bold text-success"><?= formatSo($tt, true) ?></td>
+                                    <td class="text-end text-muted"><?= formatSo((float)($it['giaNhap'] ?? 0), true) ?></td>
+                                    <td class="text-end fw-bold text-success"><?= formatSo($tt, true) ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php endif; ?>
                     </tbody>
-                    <tfoot>
-                        <tr style="background: var(--bg-surface-soft, #f8fafc); font-weight: bold;">
-                            <td colspan="9" class="text-right">TỔNG CỘNG TIỀN DỰ KIẾN:</td>
-                            <td class="text-right text-primary"><?= formatSo($tongSL) ?></td>
+                    <tfoot class="table-light">
+                        <tr>
+                            <td colspan="9" class="text-end fw-bold text-secondary">TỔNG CỘNG TIỀN DỰ KIẾN:</td>
+                            <td class="text-end fw-bold text-primary"><?= formatSo($tongSL) ?></td>
                             <td></td>
-                            <td class="text-right text-success" style="font-size: 1.1rem;">
+                            <td class="text-end fw-bold text-success fs-6">
                                 <?= formatSo($tongTien, true) ?>
                             </td>
                         </tr>
@@ -197,30 +230,28 @@ switch ($proposal['trangThai']) {
     </div>
 </div>
 
-<!-- MODAL HỦY ĐỀ NGHỊ NẾU CÓ QUYỀN VÀ TRẠNG THÁI CHO_DUYET -->
+<!-- MODAL HỦY ĐỀ NGHỊ -->
 <?php if ($proposal['trangThai'] === 'CHO_DUYET' && $canCancel): ?>
 <div id="cancelModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1050; align-items: center; justify-content: center;">
-    <div class="card" style="width: 100%; max-width: 480px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
-        <div class="card-head">
-            <div class="card-head-title text-danger"><i class="bi bi-exclamation-triangle"></i> Xác nhận hủy đề nghị mua</div>
-            <button type="button" class="btn btn-sm text-muted" onclick="hideCancelModal()">&times;</button>
+    <div class="card shadow" style="width: 100%; max-width: 480px;">
+        <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-danger"><i class="bi bi-exclamation-triangle me-1"></i> Xác nhận hủy đề nghị mua</span>
+            <button type="button" class="btn-close" onclick="hideCancelModal()"></button>
         </div>
         <form method="POST" action="?route=de-nghi-mua/cancel">
             <?= \App\Core\Csrf::field() ?>
             <input type="hidden" name="maDeNghi" value="<?= $maDN ?>">
-            <div class="card-body">
+            <div class="card-body p-3">
                 <p>Bạn có chắc chắn muốn hủy đề nghị mua nguyên vật liệu <strong><?= $maDN ?></strong>?</p>
-                <div class="form-group mb-3">
-                    <label class="font-weight-bold">Lý do hủy: <span class="text-danger">*</span></label>
-                    <textarea name="lyDoHuy" class="form-control" rows="3" required placeholder="Nhập lý do hủy đề nghị..."></textarea>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Lý do hủy: <span class="text-danger">*</span></label>
+                    <textarea name="lyDoHuy" class="form-control form-control-sm" rows="3" required placeholder="Nhập lý do hủy đề nghị..."></textarea>
                 </div>
-                <div class="text-muted" style="font-size: 0.85rem;">
-                    Lưu ý: Hành động này không thể hoàn tác sau khi xác nhận.
-                </div>
+                <small class="text-muted">Lưu ý: Hành động này không thể hoàn tác sau khi xác nhận.</small>
             </div>
-            <div class="card-footer d-flex justify-content-end gap-2" style="background: var(--bg-surface-soft); padding: 12px 16px;">
-                <button type="button" class="btn btn-secondary" onclick="hideCancelModal()">Bỏ qua</button>
-                <button type="submit" class="btn btn-danger">Xác nhận hủy đề nghị</button>
+            <div class="card-footer bg-light py-2 px-3 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="hideCancelModal()">Bỏ qua</button>
+                <button type="submit" class="btn btn-danger btn-sm">Xác nhận hủy đề nghị</button>
             </div>
         </form>
     </div>
@@ -237,4 +268,3 @@ function hideCancelModal() {
 }
 </script>
 <?php endif; ?>
-

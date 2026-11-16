@@ -1,6 +1,6 @@
 <?php
 /**
- * View: Chi tiết biên bản kiểm kê (Mẫu 02: Modal xem chi tiết chỉ đọc kèm KPI)
+ * View: Chi tiết biên bản kiểm kê (Chuẩn KiotViet ERP)
  * @var array $record Thông tin biên bản
  * @var array $calculated Dữ liệu tính toán chi tiết và KPI
  */
@@ -11,202 +11,211 @@ $tongThieu = (float)($record['tongGiaTriThieu'] ?? ($calculated['tongThieu'] ?? 
 $tongChenhLech = (float)($record['tongGiaTriChenhLech'] ?? ($calculated['tongChenhLech'] ?? 0.0));
 $giaTriRong = (float)($record['giaTriChenhLechRong'] ?? ($calculated['giaTriRong'] ?? 0.0));
 
-$badgeClass = 'badge-draft';
+$badgeClass = 'bg-secondary';
 $badgeText = $record['trangThai'];
 switch ($record['trangThai']) {
     case 'DANG_KIEM_KE':
-        $badgeClass = 'badge-ongoing';
+        $badgeClass = 'bg-info text-dark';
         $badgeText = 'Đang kiểm kê';
         break;
     case 'CHO_QLK_DUYET':
-        $badgeClass = 'badge-pending';
+        $badgeClass = 'bg-warning text-dark';
         $badgeText = 'Chờ QLK duyệt (≤ 10tr)';
         break;
     case 'CHO_BGD_DUYET':
-        $badgeClass = 'badge-pending';
+        $badgeClass = 'bg-warning text-dark';
         $badgeText = 'Chờ BGD duyệt (> 10tr)';
         break;
     case 'DA_DUYET':
-        $badgeClass = 'badge-passed';
+        $badgeClass = 'bg-success';
         $badgeText = 'Đã phê duyệt';
         break;
     case 'TU_CHOI':
-        $badgeClass = 'badge-failed';
+        $badgeClass = 'bg-danger';
         $badgeText = 'Từ chối';
         break;
 }
 ?>
 
-<div class="page-container">
-    <div class="page-header-box">
+<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <div class="breadcrumb-nav">
-                <a href="?route=kiem-ke/index">Kho vận</a>
-                <span class="sep">›</span>
-                <a href="?route=kiem-ke/index">Biên bản kiểm kê</a>
-                <span class="sep">›</span>
-                <span class="current"><?= $maBB ?></span>
-            </div>
-            <h1 class="page-title">Biên bản kiểm kê: <?= $maBB ?></h1>
-            <p class="page-subtitle">Xem chi tiết số liệu kiểm kê thực tế và tổng hợp giá trị chênh lệch (Chỉ đọc)</p>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item"><a href="?route=kiem-ke/index" class="text-decoration-none">Biên bản kiểm kê</a></li>
+                    <li class="breadcrumb-item active" aria-current="page"><?= $maBB ?></li>
+                </ol>
+            </nav>
+            <h4 class="mb-0 fw-bold text-dark">Biên bản kiểm kê: <?= $maBB ?></h4>
+            <small class="text-muted">Xem chi tiết số liệu kiểm kê thực tế và tổng hợp giá trị chênh lệch (Chỉ đọc)</small>
         </div>
-        <div class="header-actions">
-            <span class="badge <?= $badgeClass ?>"><?= htmlspecialchars($badgeText) ?></span>
-            <a href="?route=kiem-ke/index" class="btn btn-secondary btn-sm ml-2">
-                <i class="bi bi-arrow-left"></i> Quay lại danh sách
+        <div class="d-flex gap-2 align-items-center">
+            <span class="badge <?= $badgeClass ?> px-3 py-2"><?= htmlspecialchars($badgeText) ?></span>
+            <a href="?route=kiem-ke/index" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
             </a>
         </div>
     </div>
 
-    <!-- THẺ KPI: 3 CHỈ SỐ CHÊNH LỆCH -->
-    <div class="form-grid grid-3 mb-4">
-        <div class="kpi-card">
-            <div class="kpi-label"><i class="bi bi-arrow-up-circle text-success"></i> TỔNG GIÁ TRỊ THỪA</div>
-            <div class="kpi-value text-success">+<?= formatSo($tongThua, true) ?></div>
-            <div class="kpi-sub text-muted">Số lượng thực tế vượt sổ sách</div>
+    <!-- 3 THẺ KPI CHÊNH LỆCH -->
+    <div class="row g-3 mb-3">
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 border-start border-success border-4">
+                <div class="card-body p-3">
+                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
+                        <i class="bi bi-arrow-up-circle text-success me-1"></i> TỔNG GIÁ TRỊ THỪA
+                    </small>
+                    <h3 class="fw-bold text-success mb-1">+<?= formatSo($tongThua, true) ?></h3>
+                    <small class="text-muted">Số lượng thực tế vượt sổ sách</small>
+                </div>
+            </div>
         </div>
-        <div class="kpi-card">
-            <div class="kpi-label"><i class="bi bi-arrow-down-circle text-danger"></i> TỔNG GIÁ TRỊ THIẾU</div>
-            <div class="kpi-value text-danger">-<?= formatSo($tongThieu, true) ?></div>
-            <div class="kpi-sub text-muted">Số lượng thực tế hụt so với sổ sách</div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 border-start border-danger border-4">
+                <div class="card-body p-3">
+                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
+                        <i class="bi bi-arrow-down-circle text-danger me-1"></i> TỔNG GIÁ TRỊ THIẾU
+                    </small>
+                    <h3 class="fw-bold text-danger mb-1">-<?= formatSo($tongThieu, true) ?></h3>
+                    <small class="text-muted">Số lượng thực tế hụt so với sổ sách</small>
+                </div>
+            </div>
         </div>
-        <div class="kpi-card featured">
-            <div class="kpi-label"><i class="bi bi-calculator text-primary"></i> TỔNG ĐỘ LỚN CHÊNH LỆCH</div>
-            <div class="kpi-value text-primary"><?= formatSo($tongChenhLech, true) ?></div>
-            <div class="kpi-sub text-muted">Căn cứ xác định cấp thẩm quyền duyệt (ngưỡng 10tr)</div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 border-start border-primary border-4">
+                <div class="card-body p-3">
+                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
+                        <i class="bi bi-calculator text-primary me-1"></i> TỔNG ĐỘ LỚN CHÊNH LỆCH
+                    </small>
+                    <h3 class="fw-bold text-primary mb-1"><?= formatSo($tongChenhLech, true) ?></h3>
+                    <small class="text-muted">Căn cứ thẩm quyền duyệt (ngưỡng 10 triệu)</small>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- THÔNG TIN CHUNG DẠNG LƯỚI 2 CỘT -->
-    <div class="card mb-4">
-        <div class="card-head">
-            <div class="card-head-title"><i class="bi bi-card-text"></i> Thông tin chung biên bản</div>
+    <!-- THÔNG TIN CHUNG -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom">
+            <span class="fw-bold text-primary small"><i class="bi bi-card-text me-1"></i> THÔNG TIN CHUNG BIÊN BẢN</span>
         </div>
-        <div class="card-body">
-            <div class="form-grid grid-2">
-                <div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Mã biên bản:</span>
+        <div class="card-body p-3">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Mã biên bản:</span>
                         <strong class="text-primary"><?= $maBB ?></strong>
                     </div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Kho kiểm kê:</span>
-                        <strong><?= htmlspecialchars($record['maKho']) ?> - <?= htmlspecialchars($record['tenKho'] ?? '') ?></strong>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Kho kiểm kê:</span>
+                        <span class="fw-semibold text-dark"><?= htmlspecialchars($record['maKho']) ?> - <?= htmlspecialchars($record['tenKho'] ?? '') ?></span>
                     </div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Ngày kiểm kê:</span>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Ngày kiểm kê:</span>
                         <span><?= htmlspecialchars(date('d/m/Y', strtotime($record['ngayKiemKe']))) ?></span>
                     </div>
                 </div>
-                <div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Người lập:</span>
-                        <span><?= htmlspecialchars($record['tenNhanVienLap'] ?? $record['maNhanVienLap']) ?></span>
+                <div class="col-md-6">
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Người lập:</span>
+                        <span class="fw-semibold text-dark"><?= htmlspecialchars($record['tenNhanVienLap'] ?? $record['maNhanVienLap']) ?></span>
                     </div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Cập nhật lần cuối:</span>
-                        <span><?= !empty($record['ngayCapNhat']) ? htmlspecialchars(date('d/m/Y H:i', strtotime($record['ngayCapNhat']))) : 'Chưa cập nhật' ?></span>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Người duyệt:</span>
+                        <span><?= htmlspecialchars($record['tenNguoiDuyet'] ?? $record['maNguoiDuyet'] ?? 'Chưa phê duyệt') ?></span>
                     </div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Người cập nhật:</span>
-                        <span><?= htmlspecialchars($record['tenNhanVienCapNhat'] ?? $record['maNhanVienCapNhat'] ?? '--') ?></span>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Ghi chú:</span>
+                        <span class="text-muted"><?= htmlspecialchars($record['ghiChu'] ?? 'Không có') ?></span>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- BẢNG CHI TIẾT MẶT HÀNG -->
-    <div class="card mb-4">
-        <div class="card-head space-between">
-            <div class="card-head-title">
-                <i class="bi bi-list-check"></i> Chi tiết các dòng mặt hàng (<?= count($details) ?> SKU)
-            </div>
+    <!-- CHI TIẾT MẶT HÀNG -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom">
+            <span class="fw-bold text-dark small"><i class="bi bi-list-task me-1"></i> CHI TIẾT MẶT HÀNG KIỂM KÊ</span>
         </div>
         <div class="card-body p-0">
-            <div class="table-wrapper">
-                <table class="table">
-                    <thead>
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                    <thead class="table-light fw-bold text-secondary">
                         <tr>
                             <th style="width: 50px;" class="text-center">STT</th>
                             <th style="width: 120px;">Mã SKU</th>
-                            <th>Tên mặt hàng</th>
-                            <th>Lô / Hạn sử dụng</th>
-                            <th class="text-right">Sổ sách</th>
-                            <th class="text-right">Thực tế</th>
-                            <th class="text-right">Đơn giá</th>
-                            <th class="text-right">Chênh lệch</th>
-                            <th class="text-center">Phân loại</th>
-                            <th class="text-right">Giá trị chênh lệch</th>
+                            <th>Tên hàng hóa</th>
+                            <th>Lô / HSD</th>
+                            <th class="text-end" style="width: 110px;">Sổ sách</th>
+                            <th class="text-end" style="width: 110px;">Thực tế</th>
+                            <th class="text-end" style="width: 110px;">Chênh lệch</th>
+                            <th class="text-center" style="width: 120px;">Phân loại</th>
+                            <th class="text-end" style="width: 140px;">Giá trị chênh lệch</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($details as $i => $row): ?>
+                        <?php if (empty($details)): ?>
                             <tr>
-                                <td class="text-center text-muted"><?= $i + 1 ?></td>
-                                <td><strong><?= htmlspecialchars($row['maSKU']) ?></strong></td>
-                                <td class="col-text-long"><?= htmlspecialchars($row['tenHang'] ?? '') ?></td>
-                                <td><?= htmlspecialchars($row['soLo'] ?? $row['maLo'] ?? 'N/A') ?></td>
-                                <td class="text-right"><?= formatSo((float)($row['soLuongSoSach'] ?? 0)) ?></td>
-                                <td class="text-right"><?= $row['soLuongThucTe'] !== null ? formatSo((float)$row['soLuongThucTe']) : '<span class="text-danger">Chưa có</span>' ?></td>
-                                <td class="text-right"><?= $row['donGia'] !== null ? formatSo((float)$row['donGia'], true) : '<span class="text-danger">Chưa có</span>' ?></td>
-                                <td class="text-right fw-bold">
-                                    <?php $d = (float)($row['soLuongChenhLech'] ?? 0); ?>
-                                    <?php if ($d > 0): ?>
-                                        <span class="text-success">+<?= formatSo($d) ?></span>
-                                    <?php elseif ($d < 0): ?>
-                                        <span class="text-danger"><?= formatSo($d) ?></span>
-                                    <?php else: ?>
-                                        <span class="text-muted">0</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td class="text-center">
-                                    <?php $pl = $row['phanLoai'] ?? 'KHOP'; ?>
-                                    <?php if ($pl === 'THUA'): ?>
-                                        <span class="badge badge-passed">Thừa</span>
-                                    <?php elseif ($pl === 'THIEU'): ?>
-                                        <span class="badge badge-failed">Thiếu</span>
-                                    <?php else: ?>
-                                        <span class="badge badge-draft">Khớp</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td class="text-right fw-bold">
-                                    <?php $gv = (float)($row['giaTriChenhLech'] ?? 0); ?>
-                                    <?php if ($gv > 0): ?>
-                                        <span class="text-success">+<?= formatSo($gv, true) ?></span>
-                                    <?php elseif ($gv < 0): ?>
-                                        <span class="text-danger"><?= formatSo($gv, true) ?></span>
-                                    <?php else: ?>
-                                        <span class="text-muted"><?= formatSo(0, true) ?></span>
-                                    <?php endif; ?>
-                                </td>
+                                <td colspan="9" class="text-center py-3 text-muted">Không có dòng dữ liệu</td>
                             </tr>
-                        <?php endforeach; ?>
+                        <?php else: ?>
+                            <?php foreach ($details as $idx => $line): ?>
+                                <?php
+                                $diff = $line['soLuongChenhLech'] ?? null;
+                                $phanLoai = $line['phanLoai'] ?? 'KHOP';
+                                $val = $line['giaTriChenhLech'] ?? 0.0;
+                                ?>
+                                <tr>
+                                    <td class="text-center text-muted"><?= $idx + 1 ?></td>
+                                    <td><code><?= htmlspecialchars($line['maSKU']) ?></code></td>
+                                    <td>
+                                        <div class="fw-semibold text-dark"><?= htmlspecialchars($line['tenHang'] ?? '') ?></div>
+                                        <small class="text-muted"><?= htmlspecialchars($line['donViTinh'] ?? '') ?></small>
+                                    </td>
+                                    <td>
+                                        <strong><?= htmlspecialchars($line['soLo'] ?? $line['maLo'] ?? 'N/A') ?></strong>
+                                        <?php if (!empty($line['ngayHetHan'])): ?>
+                                            <small class="text-muted d-block">HSD: <?= htmlspecialchars(date('d/m/Y', strtotime($line['ngayHetHan']))) ?></small>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-end"><?= formatSo($line['soLuongSoSach']) ?></td>
+                                    <td class="text-end"><?= formatSo($line['soLuongThucTe']) ?></td>
+                                    <td class="text-end fw-bold">
+                                        <?php if ($diff > 0): ?>
+                                            <span class="text-success">+<?= formatSo($diff) ?></span>
+                                        <?php elseif ($diff < 0): ?>
+                                            <span class="text-danger"><?= formatSo($diff) ?></span>
+                                        <?php else: ?>
+                                            <span class="text-muted">0</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <?php if ($phanLoai === 'THUA'): ?>
+                                            <span class="badge bg-success">Thừa</span>
+                                        <?php elseif ($phanLoai === 'THIEU'): ?>
+                                            <span class="badge bg-danger">Thiếu</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-secondary">Khớp</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-end fw-bold">
+                                        <?php if ($val > 0): ?>
+                                            <span class="text-success">+<?= formatSo($val, true) ?></span>
+                                        <?php elseif ($val < 0): ?>
+                                            <span class="text-danger"><?= formatSo($val, true) ?></span>
+                                        <?php else: ?>
+                                            <span class="text-muted"><?= formatSo(0, true) ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </tbody>
                 </table>
             </div>
         </div>
     </div>
-
-    <!-- HỘP QUY TẮC NGHIỆP VỤ -->
-    <div class="rule-box mb-4">
-        <div class="rule-box-title">
-            <i class="bi bi-shield-check"></i> Quy tắc nghiệp vụ (BR-01 & BR-08):
-        </div>
-        <ul class="rule-box-list">
-            <li><strong>Ngưỡng thẩm quyền:</strong> Tổng độ lớn chênh lệch ≤ 10.000.000 đ do Quản lý kho (QLK) phê duyệt; > 10.000.000 đ do Ban Giám Đốc (BGD) phê duyệt.</li>
-            <li><strong>Không điều chỉnh tồn kho:</strong> Chênh lệch kiểm kê chỉ được ghi nhận kết quả tại use case này; số lượng tồn kho chỉ được điều chỉnh sau khi cấp có thẩm quyền phê duyệt chính thức.</li>
-        </ul>
-    </div>
-
-    <!-- NÚT THAO TÁC CUỐI -->
-    <div class="text-right">
-        <button type="button" class="btn btn-secondary" onclick="alert('Tính năng In biên bản đang phát triển')">
-            <i class="bi bi-printer"></i> In biên bản
-        </button>
-        <a href="?route=kiem-ke/index" class="btn btn-primary ml-2">
-            <i class="bi bi-check2"></i> Đóng
-        </a>
-    </div>
 </div>
-

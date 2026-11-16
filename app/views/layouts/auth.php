@@ -13,12 +13,18 @@
     <!-- Bootstrap Icons qua CDN -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    <!-- Stylesheet -->
-    <link rel="stylesheet" href="assets/css/app.css">
+    <!-- ĐÃ VÔ HIỆU HÓA CSS CŨ TRÁNH XUNG ĐỘT STYLE -->
+    <!-- <link rel="stylesheet" href="/marvel-wms/public/assets/css/app.css"> -->
+
+    <!-- IMPECCABLE TASTE DESIGN SYSTEM -->
+    <link rel="stylesheet" href="/marvel-wms/public/assets/css/system.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="/marvel-wms/public/assets/css/components-base.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="/marvel-wms/public/assets/css/impeccable.css?v=<?= time() ?>">
 </head>
-<body style="background: linear-gradient(135deg, #F0F4FA 0%, #E2E8F0 100%);">
+<body style="background: linear-gradient(135deg, #F8FAFC 0%, #E2E8F0 100%);">
     <?= $content ?? '' ?>
-    <script src="assets/js/app.js"></script>
+    <script src="/marvel-wms/public/assets/js/system.js?v=<?= time() ?>"></script>
+    <script src="/marvel-wms/public/assets/js/app.js?v=<?= time() ?>"></script>
 </body>
 </html>
 

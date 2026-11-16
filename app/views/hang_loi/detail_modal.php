@@ -1,188 +1,176 @@
 <?php
 /**
- * View: Chi tiết đề xuất xử lý hàng lỗi hỏng (Mẫu 02: Modal chi tiết chỉ đọc kèm KPI)
+ * View: Chi tiết đề xuất xử lý hàng lỗi hỏng (Chuẩn KiotViet ERP)
  * @var array $proposal Thông tin đề xuất và chi tiết mặt hàng
  */
 $maDX = htmlspecialchars($proposal['maDeXuat'] ?? '');
 $details = $proposal['chiTiet'] ?? [];
 $tongGiaTri = (float)($proposal['tongGiaTri'] ?? 0.0);
 
-$badgeClass = 'badge-draft';
+$badgeClass = 'bg-secondary';
 $badgeText = $proposal['trangThai'] ?? 'CHO_XU_LY';
 switch ($proposal['trangThai']) {
     case 'CHO_XU_LY':
-        $badgeClass = 'badge-pending';
+        $badgeClass = 'bg-warning text-dark';
         $badgeText = 'Chờ xử lý';
         break;
     case 'CHO_BGD_DUYET':
-        $badgeClass = 'badge-pending';
+        $badgeClass = 'bg-warning text-dark';
         $badgeText = 'Chờ BGD duyệt';
         break;
     case 'DA_DUYET':
-        $badgeClass = 'badge-passed';
+        $badgeClass = 'bg-success';
         $badgeText = 'Đã duyệt';
         break;
     case 'TU_CHOI':
-        $badgeClass = 'badge-failed';
+        $badgeClass = 'bg-danger';
         $badgeText = 'Từ chối';
         break;
     case 'DA_XU_LY':
-        $badgeClass = 'badge-completed';
+        $badgeClass = 'bg-info text-dark';
         $badgeText = 'Đã xử lý';
         break;
 }
 ?>
 
-<div class="page-container">
-    <div class="page-header-box">
+<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <div class="breadcrumb-nav">
-                <a href="?route=hang-loi/index">Kho vận</a>
-                <span class="sep">›</span>
-                <a href="?route=hang-loi/index">Đề xuất xử lý</a>
-                <span class="sep">›</span>
-                <span class="current"><?= $maDX ?></span>
-            </div>
-            <h1 class="page-title">Đề xuất xử lý: <?= $maDX ?></h1>
-            <p class="page-subtitle">Xem chi tiết thông tin phương án và danh sách bánh kẹo đề xuất xử lý (Chỉ đọc)</p>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item"><a href="?route=hang-loi/index" class="text-decoration-none">Đề xuất xử lý</a></li>
+                    <li class="breadcrumb-item active" aria-current="page"><?= $maDX ?></li>
+                </ol>
+            </nav>
+            <h4 class="mb-0 fw-bold text-dark">Đề xuất xử lý: <?= $maDX ?></h4>
+            <small class="text-muted">Xem chi tiết thông tin phương án và danh sách bánh kẹo đề xuất xử lý (Chỉ đọc)</small>
         </div>
-        <div class="header-actions">
-            <span class="badge <?= $badgeClass ?>"><?= htmlspecialchars($badgeText) ?></span>
-            <a href="?route=hang-loi/index" class="btn btn-secondary btn-sm ml-2">
-                <i class="bi bi-arrow-left"></i> Quay lại danh sách
+        <div class="d-flex gap-2 align-items-center">
+            <span class="badge <?= $badgeClass ?> px-3 py-2"><?= htmlspecialchars($badgeText) ?></span>
+            <a href="?route=hang-loi/index" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
             </a>
         </div>
     </div>
 
-    <!-- THẺ KPI: TỔNG GIÁ TRỊ VÀ SỐ MẶT HÀNG -->
-    <div class="form-grid grid-2 mb-4">
-        <div class="kpi-card featured">
-            <div class="kpi-label"><i class="bi bi-cash-stack text-primary"></i> TỔNG GIÁ TRỊ BÁNH KẸO LỖI HỎNG</div>
-            <div class="kpi-value text-primary"><?= formatSo($tongGiaTri, true) ?></div>
-            <div class="kpi-sub text-muted">Thiệt hại dự kiến / Giá trị hàng xử lý</div>
+    <!-- 2 THẺ KPI -->
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 border-start border-danger border-4">
+                <div class="card-body p-3">
+                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
+                        <i class="bi bi-cash-stack text-danger me-1"></i> TỔNG GIÁ TRỊ HÀNG LỖI HỎNG
+                    </small>
+                    <h3 class="fw-bold text-danger mb-1"><?= formatSo($tongGiaTri, true) ?></h3>
+                    <small class="text-muted">Thiệt hại dự kiến / Giá trị hàng xử lý</small>
+                </div>
+            </div>
         </div>
-        <div class="kpi-card">
-            <div class="kpi-label"><i class="bi bi-box-seam"></i> SỐ MẶT HÀNG TRONG ĐỀ XUẤT</div>
-            <div class="kpi-value"><?= count($details) ?> SKU</div>
-            <div class="kpi-sub text-muted">Phương án: <?= $proposal['phuongAn'] === 'TIEU_HUY' ? 'Tiêu hủy' : 'Trả lại nhà cung cấp' ?></div>
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 border-start border-primary border-4">
+                <div class="card-body p-3">
+                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
+                        <i class="bi bi-box-seam text-primary me-1"></i> SỐ MẶT HÀNG TRONG ĐỀ XUẤT
+                    </small>
+                    <h3 class="fw-bold text-dark mb-1"><?= count($details) ?> SKU</h3>
+                    <small class="text-muted">Phương án: <?= $proposal['phuongAn'] === 'TIEU_HUY' ? 'Tiêu hủy' : 'Trả lại nhà cung cấp' ?></small>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- THÔNG TIN CHUNG DẠNG LƯỚI 2 CỘT -->
-    <div class="card mb-4">
-        <div class="card-head">
-            <div class="card-head-title"><i class="bi bi-info-circle"></i> Thông tin chung đề xuất</div>
+    <!-- THÔNG TIN CHUNG -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom">
+            <span class="fw-bold text-primary small"><i class="bi bi-info-circle me-1"></i> THÔNG TIN CHUNG ĐỀ XUẤT</span>
         </div>
-        <div class="card-body">
-            <div class="form-grid grid-2">
-                <div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Mã đề xuất:</span>
+        <div class="card-body p-3">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Mã đề xuất:</span>
                         <strong class="text-primary"><?= $maDX ?></strong>
                     </div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Ngày lập:</span>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Ngày lập:</span>
                         <span><?= htmlspecialchars(date('d/m/Y H:i', strtotime($proposal['ngayLap']))) ?></span>
                     </div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Người lập:</span>
-                        <span><?= htmlspecialchars($proposal['tenNhanVienLap'] ?? $proposal['maNhanVienLap']) ?></span>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Người lập:</span>
+                        <span class="fw-semibold text-dark"><?= htmlspecialchars($proposal['tenNhanVienLap'] ?? $proposal['maNhanVienLap']) ?></span>
                     </div>
                 </div>
-                <div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Phương án xử lý:</span>
-                        <strong><?= $proposal['phuongAn'] === 'TIEU_HUY' ? 'Tiêu hủy' : 'Trả lại nhà cung cấp' ?></strong>
+                <div class="col-md-6">
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Phương án xử lý:</span>
+                        <strong class="text-dark"><?= $proposal['phuongAn'] === 'TIEU_HUY' ? 'Tiêu hủy' : 'Trả lại nhà cung cấp' ?></strong>
                     </div>
-                    <div class="detail-row mb-2">
-                        <span class="text-muted" style="width: 140px; display: inline-block;">Trạng thái:</span>
-                        <span class="badge <?= $badgeClass ?>"><?= htmlspecialchars($badgeText) ?></span>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Người duyệt:</span>
+                        <span><?= htmlspecialchars($proposal['tenNguoiDuyet'] ?? $proposal['maNguoiDuyet'] ?? 'Chưa duyệt') ?></span>
                     </div>
-                </div>
-            </div>
-            <div class="mt-3 pt-3 border-top">
-                <span class="text-muted d-block mb-1">Lý do đề xuất xử lý:</span>
-                <div class="p-3 bg-light rounded border">
-                    <?= nl2br(htmlspecialchars($proposal['lyDo'])) ?>
+                    <div class="d-flex mb-2">
+                        <span class="text-muted" style="width: 140px;">Lý do xử lý:</span>
+                        <span class="text-muted"><?= htmlspecialchars($proposal['lyDo'] ?? 'Không có') ?></span>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- BẢNG CHI TIẾT BÁNH KẸO XỬ LÝ (SNAPSHOT LÔ & HSD) -->
-    <div class="card mb-4">
-        <div class="card-head">
-            <div class="card-head-title">
-                <i class="bi bi-table"></i> Chi tiết bánh kẹo xử lý (Đã lưu snapshot số lô, HSD và đơn giá)
-            </div>
+    <!-- CHI TIẾT MẶT HÀNG -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom">
+            <span class="fw-bold text-dark small"><i class="bi bi-list-task me-1"></i> CHI TIẾT MẶT HÀNG XỬ LÝ</span>
         </div>
         <div class="card-body p-0">
-            <div class="table-wrapper">
-                <table class="table">
-                    <thead>
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                    <thead class="table-light fw-bold text-secondary">
                         <tr>
                             <th style="width: 50px;" class="text-center">STT</th>
                             <th style="width: 120px;">Mã SKU</th>
-                            <th>Tên bánh kẹo</th>
-                            <th>Lô sản xuất / HSD</th>
-                            <th>Chứng từ nguồn</th>
-                            <th class="text-right" style="width: 130px;">Số lượng xử lý</th>
-                            <th class="text-right" style="width: 130px;">Đơn giá</th>
-                            <th class="text-right" style="width: 150px;">Thành tiền</th>
+                            <th>Tên hàng hóa</th>
+                            <th>Lô / HSD</th>
+                            <th class="text-center" style="width: 80px;">ĐVT</th>
+                            <th class="text-end" style="width: 120px;">Số lượng xử lý</th>
+                            <th class="text-end" style="width: 130px;">Đơn giá</th>
+                            <th class="text-end" style="width: 140px;">Thành tiền</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($details as $idx => $line): ?>
+                        <?php if (empty($details)): ?>
                             <tr>
-                                <td class="text-center text-muted"><?= $idx + 1 ?></td>
-                                <td><strong><?= htmlspecialchars($line['maSKU']) ?></strong></td>
-                                <td class="col-text-long"><?= htmlspecialchars($line['tenHang'] ?? '') ?></td>
-                                <td>
-                                    <strong><?= htmlspecialchars($line['soLo']) ?></strong>
-                                    <div class="small text-muted">HSD: <?= htmlspecialchars(date('d/m/Y', strtotime($line['ngayHetHan']))) ?></div>
-                                </td>
-                                <td>
-                                    <div><?= htmlspecialchars($line['maChungTuNguon'] ?? 'N/A') ?></div>
-                                    <small class="text-muted"><?= htmlspecialchars($line['nguyenNhan'] ?? '') ?></small>
-                                </td>
-                                <td class="text-right fw-bold">
-                                    <?= formatSo((float)$line['soLuongXuLy']) ?> <?= htmlspecialchars($line['donViTinh'] ?? '') ?>
-                                </td>
-                                <td class="text-right"><?= formatSo((float)$line['donGia'], true) ?></td>
-                                <td class="text-right fw-bold text-primary"><?= formatSo((float)$line['thanhTien'], true) ?></td>
+                                <td colspan="8" class="text-center py-3 text-muted">Không có dòng dữ liệu</td>
                             </tr>
-                        <?php endforeach; ?>
+                        <?php else: ?>
+                            <?php foreach ($details as $idx => $line): ?>
+                                <tr>
+                                    <td class="text-center text-muted"><?= $idx + 1 ?></td>
+                                    <td><code><?= htmlspecialchars($line['maSKU']) ?></code></td>
+                                    <td class="fw-semibold text-dark"><?= htmlspecialchars($line['tenHang'] ?? '') ?></td>
+                                    <td>
+                                        <strong><?= htmlspecialchars($line['soLo'] ?? '') ?></strong>
+                                        <small class="text-muted d-block">HSD: <?= htmlspecialchars(date('d/m/Y', strtotime($line['ngayHetHan']))) ?></small>
+                                    </td>
+                                    <td class="text-center"><?= htmlspecialchars($line['donViTinh'] ?? '') ?></td>
+                                    <td class="text-end fw-bold"><?= formatSo($line['soLuongXuLy']) ?></td>
+                                    <td class="text-end"><?= formatSo($line['donGia'], true) ?></td>
+                                    <td class="text-end fw-bold text-danger"><?= formatSo($line['thanhTien'], true) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </tbody>
-                    <tfoot>
-                        <tr class="table-active">
-                            <td colspan="7" class="text-right fw-bold">TỔNG CỘNG GIÁ TRỊ:</td>
-                            <td class="text-right fw-bold text-primary fs-5"><?= formatSo($tongGiaTri, true) ?></td>
+                    <tfoot class="table-light">
+                        <tr>
+                            <td colspan="7" class="text-end fw-bold text-secondary">TỔNG CỘNG:</td>
+                            <td class="text-end fw-bold text-danger fs-6"><?= formatSo($tongGiaTri, true) ?></td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
         </div>
     </div>
-
-    <!-- HỘP QUY TẮC NGHIỆP VỤ -->
-    <div class="rule-box mb-4">
-        <div class="rule-box-title">
-            <i class="bi bi-shield-check"></i> Quy định kiểm soát (BR-01 & BR-09):
-        </div>
-        <ul class="rule-box-list">
-            <li><strong>Thẩm quyền phê duyệt:</strong> Ban Giám Đốc (BGD) là cấp duy nhất có thẩm quyền phê duyệt phương án tiêu hủy hoặc thanh lý hàng hóa (BR-01).</li>
-            <li><strong>Tính nguyên vẹn:</strong> Thông tin số lô, hạn sử dụng và đơn giá được snapshot cố định tại thời điểm lập đề xuất để bảo đảm tính pháp lý khi lưu trữ và kiểm toán.</li>
-        </ul>
-    </div>
-
-    <!-- NÚT THAO TÁC CUỐI -->
-    <div class="text-right">
-        <button type="button" class="btn btn-secondary" onclick="alert('Tính năng In đề xuất đang phát triển')">
-            <i class="bi bi-printer"></i> In đề xuất
-        </button>
-        <a href="?route=hang-loi/index" class="btn btn-primary ml-2">
-            <i class="bi bi-check2"></i> Đóng
-        </a>
-    </div>
 </div>
-

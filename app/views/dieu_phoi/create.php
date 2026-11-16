@@ -1,6 +1,6 @@
 <?php
 /**
- * View: Lập lệnh điều phối nhập kho (Mẫu 04: Wizard 4 bước)
+ * View: Lập lệnh điều phối nhập kho (Chuẩn KiotViet ERP)
  * @var array $pendingList Danh sách phiếu nhập chờ điều phối
  * @var array $warehouses Danh sách kho
  * @var array $workers Danh sách nhân viên kho để phân công
@@ -28,52 +28,53 @@ if (!empty($suggestedPositions)) {
 }
 ?>
 
-<div class="page-container">
-    <div class="page-header-box">
+<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <div class="breadcrumb-nav">
-                <a href="?route=dieu-phoi/index">Kho vận</a>
-                <span class="sep">›</span>
-                <a href="?route=dieu-phoi/index">Điều phối nhập kho</a>
-                <span class="sep">›</span>
-                <span class="current">Lập lệnh điều phối</span>
-            </div>
-            <h1 class="page-title">Điều phối vị trí lưu trữ nhập kho</h1>
-            <p class="page-subtitle">Kiểm tra kết quả QA/QC, sức chứa kho và phân bổ vị trí ô/kệ cho lô hàng theo quy trình điều phối</p>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dieu-phoi/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item"><a href="?route=dieu-phoi/index" class="text-decoration-none">Điều phối nhập kho</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Lập lệnh điều phối</li>
+                </ol>
+            </nav>
+            <h4 class="mb-0 fw-bold text-dark">Điều phối vị trí lưu trữ nhập kho</h4>
+            <small class="text-muted">Kiểm tra kết quả QA/QC, sức chứa kho và phân bổ vị trí ô/kệ cho lô hàng theo quy trình điều phối</small>
         </div>
-        <div class="header-actions">
-            <span class="badge badge-ongoing">WIZARD ĐIỀU PHỐI</span>
+        <div>
+            <span class="badge bg-primary px-3 py-2">QUY TRÌNH 4 BƯỚC</span>
         </div>
     </div>
 
     <!-- WIZARD STEPPER -->
-    <div class="wizard-stepper mb-4">
-        <div class="step-card <?= $step === 1 ? 'active' : ($step > 1 ? 'completed' : '') ?>" onclick="goToStep(1)">
-            <div class="step-num"><?= $step > 1 ? '<i class="bi bi-check-lg"></i>' : '1' ?></div>
-            <div class="step-text">
-                <div class="step-title">Bước 1: Phiếu nhập</div>
-                <div class="step-desc">Chọn lô hàng đã kiểm định</div>
-            </div>
-        </div>
-        <div class="step-card <?= $step === 2 ? 'active' : ($step > 2 ? 'completed' : '') ?>" onclick="goToStep(2)">
-            <div class="step-num"><?= $step > 2 ? '<i class="bi bi-check-lg"></i>' : '2' ?></div>
-            <div class="step-text">
-                <div class="step-title">Bước 2: Kho tiếp nhận</div>
-                <div class="step-desc">Đối chiếu sức chứa kho</div>
-            </div>
-        </div>
-        <div class="step-card <?= $step === 3 ? 'active' : ($step > 3 ? 'completed' : '') ?>" onclick="goToStep(3)">
-            <div class="step-num"><?= $step > 3 ? '<i class="bi bi-check-lg"></i>' : '3' ?></div>
-            <div class="step-text">
-                <div class="step-title">Bước 3: Vị trí ô / kệ</div>
-                <div class="step-desc">Phân bổ vị trí lưu trữ</div>
-            </div>
-        </div>
-        <div class="step-card <?= $step === 4 ? 'active' : '' ?>" onclick="goToStep(4)">
-            <div class="step-num">4</div>
-            <div class="step-text">
-                <div class="step-title">Bước 4: Xác nhận</div>
-                <div class="step-desc">Giao NVK & Phát lệnh</div>
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body p-2">
+            <div class="row g-2 text-center">
+                <div class="col-md-3 col-6">
+                    <button type="button" class="btn w-100 py-2 border <?= $step === 1 ? 'btn-primary' : ($step > 1 ? 'btn-light text-success border-success' : 'btn-light text-muted') ?>" onclick="goToStep(1)">
+                        <div class="fw-bold"><i class="bi <?= $step > 1 ? 'bi-check-circle-fill' : 'bi-1-circle' ?> me-1"></i> Bước 1: Phiếu nhập</div>
+                        <small class="d-none d-sm-inline">Lô hàng kiểm định</small>
+                    </button>
+                </div>
+                <div class="col-md-3 col-6">
+                    <button type="button" class="btn w-100 py-2 border <?= $step === 2 ? 'btn-primary' : ($step > 2 ? 'btn-light text-success border-success' : 'btn-light text-muted') ?>" onclick="goToStep(2)">
+                        <div class="fw-bold"><i class="bi <?= $step > 2 ? 'bi-check-circle-fill' : 'bi-2-circle' ?> me-1"></i> Bước 2: Kho tiếp nhận</div>
+                        <small class="d-none d-sm-inline">Đối chiếu sức chứa</small>
+                    </button>
+                </div>
+                <div class="col-md-3 col-6">
+                    <button type="button" class="btn w-100 py-2 border <?= $step === 3 ? 'btn-primary' : ($step > 3 ? 'btn-light text-success border-success' : 'btn-light text-muted') ?>" onclick="goToStep(3)">
+                        <div class="fw-bold"><i class="bi <?= $step > 3 ? 'bi-check-circle-fill' : 'bi-3-circle' ?> me-1"></i> Bước 3: Ô / Kệ</div>
+                        <small class="d-none d-sm-inline">Phân bổ vị trí lưu</small>
+                    </button>
+                </div>
+                <div class="col-md-3 col-6">
+                    <button type="button" class="btn w-100 py-2 border <?= $step === 4 ? 'btn-primary' : 'btn-light text-muted' ?>" onclick="goToStep(4)">
+                        <div class="fw-bold"><i class="bi bi-4-circle me-1"></i> Bước 4: Hoàn tất</div>
+                        <small class="d-none d-sm-inline">Giao NVK & Phát lệnh</small>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -84,17 +85,19 @@ if (!empty($suggestedPositions)) {
         <input type="hidden" name="maPhieuNhap" id="hiddenReqInput" value="<?= htmlspecialchars($selectedReqId) ?>">
         <input type="hidden" name="maKho" id="hiddenKhoInput" value="<?= htmlspecialchars($selectedKho) ?>">
 
-        <!-- BƯỚC 1: CHỌN PHIẾU NHẬP KHO CHỜ ĐIỀU PHỐI -->
-        <div class="card mb-4 wizard-step-panel" id="panelStep1" style="<?= $step !== 1 ? 'display: none;' : '' ?>">
-            <div class="card-head">
-                <div class="card-head-title"><i class="bi bi-box-arrow-in-down"></i> Bước 1: Chọn Phiếu nhập kho chờ điều phối</div>
+        <!-- BƯỚC 1: CHỌN PHIẾU NHẬP -->
+        <div class="card shadow-sm border-0 mb-3 wizard-step-panel" id="panelStep1" style="<?= $step !== 1 ? 'display: none;' : '' ?>">
+            <div class="card-header bg-white py-2 px-3 border-bottom">
+                <span class="fw-bold text-primary small"><i class="bi bi-box-arrow-in-down me-1"></i> BƯỚC 1: CHỌN PHIẾU NHẬP KHO CHỜ ĐIỀU PHỐI</span>
             </div>
-            <div class="card-body">
-                <p class="text-muted mb-3">Chỉ các phiếu nhập kho ở trạng thái <span class="badge badge-pending">CHO_DIEU_PHOI</span> và đạt kết quả kiểm định chất lượng (QA/QC) mới được phép phân bổ vị trí.</p>
+            <div class="card-body p-3">
+                <div class="alert alert-info py-2 small mb-3">
+                    <i class="bi bi-info-circle me-1"></i> Chỉ các phiếu nhập kho ở trạng thái <strong>CHO_DIEU_PHOI</strong> và đạt kiểm định chất lượng (QA/QC) mới được phép phân bổ vị trí.
+                </div>
 
-                <div class="form-group mb-4" style="max-width: 500px;">
-                    <label class="form-label font-weight-bold">Chọn phiếu nhập kho <span class="text-danger">*</span></label>
-                    <select id="reqSelect" class="input" onchange="onReqSelectChange(this.value)">
+                <div class="mb-3" style="max-width: 550px;">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Chọn phiếu nhập kho <span class="text-danger">*</span></label>
+                    <select id="reqSelect" class="form-select form-select-sm" onchange="onReqSelectChange(this.value)">
                         <option value="">-- Chọn phiếu nhập kho --</option>
                         <?php foreach ($pendingList as $p): ?>
                             <option value="<?= htmlspecialchars($p['maPhieuNhap']) ?>" <?= $selectedReqId === $p['maPhieuNhap'] ? 'selected' : '' ?>>
@@ -105,16 +108,16 @@ if (!empty($suggestedPositions)) {
                 </div>
 
                 <?php if ($inboundReq): ?>
-                    <h6 class="font-weight-bold mt-4 mb-2">Hàng hóa & Kết quả kiểm tra chất lượng (QA/QC):</h6>
-                    <div class="table-wrapper">
-                        <table class="table">
-                            <thead>
+                    <h6 class="fw-bold mt-4 mb-2 text-dark small"><i class="bi bi-list-check me-1"></i> KẾT QUẢ KIỂM TRA CHẤT LƯỢNG (QA/QC):</h6>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                            <thead class="table-light fw-bold text-secondary">
                                 <tr>
                                     <th style="width: 120px;">Mã SKU</th>
                                     <th>Tên hàng hóa</th>
                                     <th>Số Lô</th>
                                     <th>Hạn sử dụng</th>
-                                    <th class="text-right">Số lượng</th>
+                                    <th class="text-end">Số lượng</th>
                                     <th class="text-center" style="width: 140px;">Kết quả QA/QC</th>
                                     <th class="text-center" style="width: 130px;">Đánh giá</th>
                                 </tr>
@@ -126,24 +129,24 @@ if (!empty($suggestedPositions)) {
                                         $expOk = empty($item['ngayHetHan']) || strtotime($item['ngayHetHan']) >= strtotime(date('Y-m-d'));
                                         $eligible = $qcOk && $expOk;
                                     ?>
-                                    <tr class="<?= !$eligible ? 'table-danger-light' : '' ?>">
+                                    <tr class="<?= !$eligible ? 'table-danger' : '' ?>">
                                         <td><code><?= htmlspecialchars($item['maSKU']) ?></code></td>
-                                        <td class="font-weight-bold col-text-long"><?= htmlspecialchars($item['tenHang']) ?></td>
+                                        <td class="fw-semibold text-dark"><?= htmlspecialchars($item['tenHang']) ?></td>
                                         <td><strong><?= htmlspecialchars($item['maLo']) ?></strong></td>
                                         <td><?= htmlspecialchars($item['ngayHetHan'] ?? 'Không giới hạn') ?></td>
-                                        <td class="text-right font-weight-bold"><?= formatSo($item['soLuong']) ?></td>
+                                        <td class="text-end fw-bold"><?= formatSo($item['soLuong']) ?></td>
                                         <td class="text-center">
                                             <?php if ($item['trangThaiChatLuong'] === 'DAT'): ?>
-                                                <span class="badge badge-passed"><i class="bi bi-check"></i> ĐẠT QC</span>
+                                                <span class="badge bg-success"><i class="bi bi-check me-1"></i>ĐẠT QC</span>
                                             <?php else: ?>
-                                                <span class="badge badge-failed"><i class="bi bi-x"></i> <?= htmlspecialchars($item['trangThaiChatLuong']) ?></span>
+                                                <span class="badge bg-danger"><i class="bi bi-x me-1"></i><?= htmlspecialchars($item['trangThaiChatLuong']) ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-center">
                                             <?php if ($eligible): ?>
-                                                <span class="badge badge-success">HỢP LỆ</span>
+                                                <span class="badge bg-success">HỢP LỆ</span>
                                             <?php else: ?>
-                                                <span class="badge badge-danger">CHẶN NHẬP</span>
+                                                <span class="badge bg-danger">CHẶN NHẬP</span>
                                             <?php endif; ?>
                                         </td>
                                     </tr>
@@ -152,24 +155,24 @@ if (!empty($suggestedPositions)) {
                         </table>
                     </div>
 
-                    <div class="text-right mt-3">
-                        <button type="button" class="btn btn-primary" onclick="goToStep(2)">
-                            Tiếp tục: Chọn kho tiếp nhận <i class="bi bi-arrow-right"></i>
+                    <div class="text-end mt-3">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="goToStep(2)">
+                            Tiếp tục: Chọn kho tiếp nhận <i class="bi bi-arrow-right ms-1"></i>
                         </button>
                     </div>
                 <?php endif; ?>
             </div>
         </div>
 
-        <!-- BƯỚC 2: CHỌN KHO TIẾP NHẬN & ĐỐI CHIẾU SỨC CHỨA -->
-        <div class="card mb-4 wizard-step-panel" id="panelStep2" style="<?= $step !== 2 ? 'display: none;' : '' ?>">
-            <div class="card-head">
-                <div class="card-head-title"><i class="bi bi-building"></i> Bước 2: Chọn Kho tiếp nhận & Đối chiếu sức chứa</div>
+        <!-- BƯỚC 2: CHỌN KHO & ĐỐI CHIẾU SỨC CHỨA -->
+        <div class="card shadow-sm border-0 mb-3 wizard-step-panel" id="panelStep2" style="<?= $step !== 2 ? 'display: none;' : '' ?>">
+            <div class="card-header bg-white py-2 px-3 border-bottom">
+                <span class="fw-bold text-primary small"><i class="bi bi-building me-1"></i> BƯỚC 2: CHỌN KHO TIẾP NHẬN & ĐỐI CHIẾU SỨC CHỨA</span>
             </div>
-            <div class="card-body">
-                <p class="text-muted mb-3">Thẻ sức chứa kho với thanh xếp chồng thể hiện dung lượng: Đã dùng, Đã hẹn nhập và Còn lại:</p>
+            <div class="card-body p-3">
+                <p class="text-muted small mb-3">Thẻ sức chứa kho thể hiện: Đã dùng (Xanh), Đã hẹn nhập (Vàng), Còn lại:</p>
 
-                <div class="form-grid grid-3 mb-4">
+                <div class="row g-3 mb-4">
                     <?php foreach ($warehouses as $wh): ?>
                         <?php 
                             $isWhSelected = ($selectedKho === $wh['maKho']);
@@ -182,65 +185,64 @@ if (!empty($suggestedPositions)) {
                             $pctHen = $maxCap > 0 ? round(($henCap / $maxCap) * 100, 1) : 0;
                             $isMaint = ($wh['trangThai'] === 'BAO_TRI');
                         ?>
-                        <div class="card p-3 <?= $isWhSelected ? 'border-primary' : '' ?> <?= $isMaint ? 'bg-light' : 'cursor-pointer' ?>"
-                             style="border-width: 2px; transition: all 0.2s; cursor: <?= $isMaint ? 'not-allowed' : 'pointer' ?>;"
-                             onclick="<?= $isMaint ? "alert('" . \App\Config\Messages::DP_ALT_5_1_NO_WH . "')" : "onKhoSelectChange('" . htmlspecialchars($wh['maKho']) . "')" ?>">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="font-weight-bold mb-0 <?= $isMaint ? 'text-muted' : 'text-primary' ?>">
-                                    <?= htmlspecialchars($wh['tenKho']) ?>
-                                </h6>
-                                <?php if ($isMaint): ?>
-                                    <span class="badge badge-danger">BẢO TRÌ</span>
-                                <?php else: ?>
-                                    <span class="badge <?= $isWhSelected ? 'badge-primary' : 'badge-light' ?>">
-                                        <?= htmlspecialchars($wh['maKho']) ?>
-                                    </span>
-                                <?php endif; ?>
-                            </div>
+                        <div class="col-md-4 col-sm-6">
+                            <div class="card h-100 <?= $isWhSelected ? 'border-primary shadow-sm bg-light' : 'border' ?> <?= $isMaint ? 'bg-light' : '' ?>"
+                                 style="cursor: <?= $isMaint ? 'not-allowed' : 'pointer' ?>; transition: all 0.2s;"
+                                 onclick="<?= $isMaint ? "alert('Kho đang bảo trì, không thể tiếp nhận hàng!')" : "onKhoSelectChange('" . htmlspecialchars($wh['maKho']) . "')" ?>">
+                                <div class="card-body p-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 class="fw-bold mb-0 <?= $isMaint ? 'text-muted' : 'text-primary' ?>">
+                                            <i class="bi bi-box-seam me-1"></i> <?= htmlspecialchars($wh['tenKho']) ?>
+                                        </h6>
+                                        <?php if ($isMaint): ?>
+                                            <span class="badge bg-danger">BẢO TRÌ</span>
+                                        <?php else: ?>
+                                            <span class="badge <?= $isWhSelected ? 'bg-primary' : 'bg-secondary' ?>">
+                                                <?= htmlspecialchars($wh['maKho']) ?>
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
 
-                            <!-- THANH SỨC CHỨA XẾP CHỒNG -->
-                            <div class="progress mb-2" style="height: 12px; background-color: var(--border-color); border-radius: 6px; overflow: hidden;">
-                                <div class="progress-bar bg-info" style="width: <?= min(100, $pctUsed) ?>%;" title="Đã dùng: <?= $usedCap ?>"></div>
-                                <div class="progress-bar bg-warning" style="width: <?= min(100 - $pctUsed, $pctHen) ?>%;" title="Đã hẹn nhập: <?= $henCap ?>"></div>
-                            </div>
+                                    <div class="progress mb-2" style="height: 10px;">
+                                        <div class="progress-bar bg-primary" style="width: <?= min(100, $pctUsed) ?>%;" title="Đã dùng: <?= $usedCap ?>"></div>
+                                        <div class="progress-bar bg-warning" style="width: <?= min(100 - $pctUsed, $pctHen) ?>%;" title="Hẹn nhập: <?= $henCap ?>"></div>
+                                    </div>
 
-                            <div class="d-flex justify-content-between text-muted small">
-                                <span>Khả dụng: <strong class="text-success"><?= formatSo($availCap) ?></strong></span>
-                                <span>Tối đa: <?= formatSo($maxCap) ?></span>
+                                    <div class="d-flex justify-content-between text-muted small">
+                                        <span>Khả dụng: <strong class="text-success"><?= formatSo($availCap) ?></strong></span>
+                                        <span>Tối đa: <?= formatSo($maxCap) ?></span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     <?php endforeach; ?>
                 </div>
 
-                <div class="d-flex justify-content-between mt-4">
-                    <button type="button" class="btn btn-secondary" onclick="goToStep(1)">
-                        <i class="bi bi-arrow-left"></i> Quay lại Bước 1
+                <div class="d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="goToStep(1)">
+                        <i class="bi bi-arrow-left me-1"></i> Quay lại Bước 1
                     </button>
                     <?php if (!empty($selectedKho)): ?>
-                        <button type="button" class="btn btn-primary" onclick="goToStep(3)">
-                            Tiếp tục: Phân bổ vị trí ô / kệ <i class="bi bi-arrow-right"></i>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="goToStep(3)">
+                            Tiếp tục: Phân bổ vị trí ô / kệ <i class="bi bi-arrow-right ms-1"></i>
                         </button>
                     <?php endif; ?>
                 </div>
             </div>
         </div>
 
-        <!-- BƯỚC 3: PHÂN BỔ VỊ TRÍ LƯU TRỮ (Ô / KỆ) -->
-        <div class="card mb-4 wizard-step-panel" id="panelStep3" style="<?= $step !== 3 ? 'display: none;' : '' ?>">
-            <div class="card-head space-between">
-                <div class="card-head-title">
-                    <i class="bi bi-grid-3x3"></i> Bước 3: Phân bổ Vị trí lưu trữ trong kho <?= htmlspecialchars($selectedKho) ?>
-                </div>
-                <div>
-                    <button type="button" class="btn btn-info btn-sm" onclick="triggerSuggestPositions()">
-                        <i class="bi bi-magic"></i> Gợi ý vị trí tự động
-                    </button>
-                </div>
+        <!-- BƯỚC 3: PHÂN BỔ VỊ TRÍ LƯU TRỮ -->
+        <div class="card shadow-sm border-0 mb-3 wizard-step-panel" id="panelStep3" style="<?= $step !== 3 ? 'display: none;' : '' ?>">
+            <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-primary small"><i class="bi bi-grid-3x3 me-1"></i> BƯỚC 3: PHÂN BỔ VỊ TRÍ LƯU TRỮ TRONG KHO <?= htmlspecialchars($selectedKho) ?></span>
+                <button type="button" class="btn btn-success btn-sm" onclick="triggerSuggestPositions()">
+                    <i class="bi bi-magic me-1"></i> Gợi ý vị trí tự động
+                </button>
             </div>
-            <div class="card-body">
-                <div class="alert alert-info mb-4">
-                    <i class="bi bi-info-circle mr-1"></i>
-                    Nhập số lượng hàng hóa phân bổ vào từng ô/kệ lưu trữ. Cho phép chia một lô hàng vào nhiều vị trí khác nhau. Các vị trí trạng thái <code>BAO_TRI</code> hoặc đã <code>DAY</code> tự động bị loại bỏ.
+            <div class="card-body p-3">
+                <div class="alert alert-info py-2 small mb-3">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Nhập số lượng hàng hóa phân bổ vào từng ô/kệ lưu trữ. Cho phép chia một lô hàng vào nhiều vị trí khác nhau.
                 </div>
 
                 <?php 
@@ -250,28 +252,28 @@ if (!empty($suggestedPositions)) {
                 ?>
 
                 <?php if ($item0): ?>
-                    <div class="card mb-4 border">
-                        <div class="card-head space-between py-2" style="background-color: var(--bg-hover);">
+                    <div class="card border mb-3">
+                        <div class="card-header bg-light py-2 px-3 d-flex justify-content-between align-items-center">
                             <div>
                                 <strong class="text-primary"><?= htmlspecialchars($item0['maSKU']) ?> - <?= htmlspecialchars($item0['tenHang']) ?></strong>
-                                <span class="text-muted ml-2">(Lô: <strong><?= htmlspecialchars($item0['maLo']) ?></strong>)</span>
+                                <span class="text-muted small ms-2">(Lô: <strong><?= htmlspecialchars($item0['maLo']) ?></strong>)</span>
                             </div>
                             <div>
-                                <span class="badge badge-ongoing">Tổng cần nhập: <?= formatSo($neededQty) ?> <?= htmlspecialchars($item0['donViTinh']) ?></span>
+                                <span class="badge bg-warning text-dark">Tổng cần nhập: <?= formatSo($neededQty) ?> <?= htmlspecialchars($item0['donViTinh']) ?></span>
                             </div>
                         </div>
                         <div class="card-body p-0">
-                            <div class="table-wrapper">
-                                <table class="table">
-                                    <thead>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                                    <thead class="table-light text-secondary">
                                         <tr>
                                             <th style="width: 140px;">Mã vị trí</th>
                                             <th>Kệ / Tầng / Ô</th>
-                                            <th>Loại hàng lưu trữ</th>
-                                            <th class="text-right">Sức chứa tối đa</th>
-                                            <th class="text-right">Đã lưu trữ</th>
-                                            <th class="text-right">Sức chứa khả dụng</th>
-                                            <th class="text-right" style="width: 160px;">Số lượng điều phối</th>
+                                            <th>Loại hàng</th>
+                                            <th class="text-end">Sức chứa tối đa</th>
+                                            <th class="text-end">Đã lưu trữ</th>
+                                            <th class="text-end">Khả dụng</th>
+                                            <th class="text-end" style="width: 160px;">SL điều phối</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -291,17 +293,18 @@ if (!empty($suggestedPositions)) {
                                                 <tr>
                                                     <td><strong><?= htmlspecialchars($pos['maViTri']) ?></strong></td>
                                                     <td>Kệ <?= htmlspecialchars($pos['maKe'] ?? '-') ?> · Tầng <?= htmlspecialchars($pos['tang'] ?? '-') ?> · Ô <?= htmlspecialchars($pos['oChua'] ?? '-') ?></td>
-                                                    <td><span class="badge badge-light"><?= htmlspecialchars($pos['loaiHangLuuTru'] ?? 'CHUNG') ?></span></td>
-                                                    <td class="text-right text-muted"><?= formatSo($pos['sucChuaToiDa']) ?></td>
-                                                    <td class="text-right text-muted"><?= formatSo($pos['sucChuaDaSuDung']) ?></td>
-                                                    <td class="text-right font-weight-bold text-success"><?= formatSo($pos['sucChuaKhaDung']) ?></td>
-                                                    <td class="text-right">
+                                                    <td><span class="badge bg-secondary"><?= htmlspecialchars($pos['loaiHangLuuTru'] ?? 'CHUNG') ?></span></td>
+                                                    <td class="text-end text-muted"><?= formatSo($pos['sucChuaToiDa']) ?></td>
+                                                    <td class="text-end text-muted"><?= formatSo($pos['sucChuaDaSuDung']) ?></td>
+                                                    <td class="text-end fw-bold text-success"><?= formatSo($pos['sucChuaKhaDung']) ?></td>
+                                                    <td class="text-end">
                                                         <input type="hidden" name="allocations[<?= $rowIdx ?>][maLo]" value="<?= htmlspecialchars($item0['maLo']) ?>">
                                                         <input type="hidden" name="allocations[<?= $rowIdx ?>][maSKU]" value="<?= htmlspecialchars($item0['maSKU']) ?>">
                                                         <input type="hidden" name="allocations[<?= $rowIdx ?>][maViTri]" value="<?= htmlspecialchars($pos['maViTri']) ?>">
                                                         <input type="number" 
                                                                name="allocations[<?= $rowIdx ?>][soLuongDieuPhoi]" 
-                                                               class="input text-right" 
+                                                               class="form-control form-control-sm text-end fw-bold d-inline-block" 
+                                                               style="width: 120px;"
                                                                min="0" 
                                                                max="<?= $pos['sucChuaKhaDung'] ?>" 
                                                                step="1" 
@@ -318,10 +321,10 @@ if (!empty($suggestedPositions)) {
                     </div>
                 <?php endif; ?>
 
-                <div class="form-grid grid-2 mt-3">
-                    <div class="form-group">
-                        <label class="form-label font-weight-bold">Nhân viên kho (NVK) phụ trách thực hiện <span class="text-danger">*</span></label>
-                        <select name="maNhanVienThucHien" class="input" required>
+                <div class="row g-3 mt-1">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-secondary mb-1">Nhân viên kho (NVK) phụ trách <span class="text-danger">*</span></label>
+                        <select name="maNhanVienThucHien" class="form-select form-select-sm" required>
                             <option value="">-- Chọn nhân viên kho thực hiện --</option>
                             <?php foreach ($workers as $w): ?>
                                 <option value="<?= htmlspecialchars($w['maNhanVien']) ?>" <?= $maNVK === $w['maNhanVien'] ? 'selected' : '' ?>>
@@ -330,87 +333,86 @@ if (!empty($suggestedPositions)) {
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Ghi chú điều phối</label>
-                        <input type="text" name="ghiChu" class="input" placeholder="Ghi chú về ca kíp bốc dỡ, lưu trữ..." value="<?= htmlspecialchars($ghiChu) ?>">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-secondary mb-1">Ghi chú điều phối</label>
+                        <input type="text" name="ghiChu" class="form-control form-control-sm" placeholder="Ghi chú về ca kíp bốc dỡ, lưu trữ..." value="<?= htmlspecialchars($ghiChu) ?>">
                     </div>
                 </div>
 
                 <div class="d-flex justify-content-between mt-4">
-                    <button type="button" class="btn btn-secondary" onclick="goToStep(2)">
-                        <i class="bi bi-arrow-left"></i> Quay lại Bước 2
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="goToStep(2)">
+                        <i class="bi bi-arrow-left me-1"></i> Quay lại Bước 2
                     </button>
-                    <button type="button" class="btn btn-primary" onclick="goToStep(4)">
-                        Tiếp tục: Xác nhận & Phát lệnh <i class="bi bi-arrow-right"></i>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="goToStep(4)">
+                        Tiếp tục: Xác nhận & Phát lệnh <i class="bi bi-arrow-right ms-1"></i>
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- BƯỚC 4: SƠ ĐỒ LUỒNG & XÁC NHẬN PHÁT LỆNH -->
-        <div class="card mb-4 wizard-step-panel" id="panelStep4" style="<?= $step !== 4 ? 'display: none;' : '' ?>">
-            <div class="card-head">
-                <div class="card-head-title"><i class="bi bi-check2-circle"></i> Bước 4: Sơ đồ luồng & Xác nhận phát lệnh điều phối</div>
+        <!-- BƯỚC 4: SƠ ĐỒ LUỒNG & PHÁT LỆNH -->
+        <div class="card shadow-sm border-0 mb-3 wizard-step-panel" id="panelStep4" style="<?= $step !== 4 ? 'display: none;' : '' ?>">
+            <div class="card-header bg-white py-2 px-3 border-bottom">
+                <span class="fw-bold text-primary small"><i class="bi bi-check2-circle me-1"></i> BƯỚC 4: SƠ ĐỒ LUỒNG & XÁC NHẬN PHÁT LỆNH ĐIỀU PHỐI</span>
             </div>
-            <div class="card-body">
-                <!-- SƠ ĐỒ LUỒNG ĐIỀU PHỐI -->
+            <div class="card-body p-3">
                 <div class="p-3 bg-light rounded border mb-4">
-                    <h6 class="font-weight-bold mb-3 text-primary"><i class="bi bi-diagram-2"></i> Sơ đồ luồng điều phối nhập kho:</h6>
+                    <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-diagram-2 me-1"></i> Sơ đồ luồng điều phối nhập kho:</h6>
                     <div class="d-flex flex-wrap align-items-center justify-content-around text-center py-2">
                         <div class="p-2">
-                            <div class="badge badge-pending p-2 mb-1"><i class="bi bi-box-arrow-in-down fs-5 d-block"></i> PHIẾU NHẬP</div>
-                            <div class="font-weight-bold"><?= htmlspecialchars($selectedReqId) ?></div>
+                            <div class="badge bg-warning text-dark p-2 mb-1"><i class="bi bi-box-arrow-in-down fs-5 d-block"></i> PHIẾU NHẬP</div>
+                            <div class="fw-bold text-dark"><?= htmlspecialchars($selectedReqId) ?></div>
                         </div>
                         <div class="text-muted"><i class="bi bi-arrow-right fs-4"></i></div>
                         <div class="p-2">
-                            <div class="badge badge-ongoing p-2 mb-1"><i class="bi bi-building fs-5 d-block"></i> KHO TIẾP NHẬN</div>
-                            <div class="font-weight-bold"><?= htmlspecialchars($selectedKho) ?></div>
+                            <div class="badge bg-primary p-2 mb-1"><i class="bi bi-building fs-5 d-block"></i> KHO TIẾP NHẬN</div>
+                            <div class="fw-bold text-dark"><?= htmlspecialchars($selectedKho) ?></div>
                         </div>
                         <div class="text-muted"><i class="bi bi-arrow-right fs-4"></i></div>
                         <div class="p-2">
-                            <div class="badge badge-warning p-2 mb-1"><i class="bi bi-grid-3x3 fs-5 d-block"></i> Ô / KỆ LƯU TRỮ</div>
-                            <div class="font-weight-bold">Vị trí chỉ định</div>
+                            <div class="badge bg-info text-dark p-2 mb-1"><i class="bi bi-grid-3x3 fs-5 d-block"></i> Ô / KỆ LƯU TRỮ</div>
+                            <div class="fw-bold text-dark">Vị trí chỉ định</div>
                         </div>
                         <div class="text-muted"><i class="bi bi-arrow-right fs-4"></i></div>
                         <div class="p-2">
-                            <div class="badge badge-success p-2 mb-1"><i class="bi bi-person-badge fs-5 d-block"></i> NVK THỰC HIỆN</div>
-                            <div class="font-weight-bold">Bốc dỡ & Xếp hàng</div>
+                            <div class="badge bg-success p-2 mb-1"><i class="bi bi-person-badge fs-5 d-block"></i> NVK THỰC HIỆN</div>
+                            <div class="fw-bold text-dark">Bốc dỡ & Xếp hàng</div>
                         </div>
                     </div>
                 </div>
 
-                <div class="card p-3 mb-4" style="border-left: 4px solid var(--primary-color);">
-                    <h6 class="font-weight-bold text-primary mb-1"><i class="bi bi-shield-check"></i> Thông tin điều phối chính thức:</h6>
-                    <p class="mb-0 text-muted">
-                        Khi bấm <b>"Phát lệnh điều phối"</b>, phiếu nhập sẽ chuyển sang trạng thái <code>DA_DIEU_PHOI</code>. Sức chứa đã hẹn nhập của kho tiếp nhận sẽ được cộng thêm và lệnh điều phối <code>LDP-YYMMDD-NNNN</code> sẽ xuất hiện trong giao diện của Nhân viên kho được chỉ định.
+                <div class="alert alert-warning py-2 small mb-4">
+                    <h6 class="fw-bold mb-1"><i class="bi bi-shield-check me-1"></i> Thông tin điều phối chính thức:</h6>
+                    <p class="mb-0">
+                        Khi bấm <strong>"Phát lệnh điều phối"</strong>, phiếu nhập sẽ chuyển sang trạng thái <code>DA_DIEU_PHOI</code>. Sức chứa đã hẹn nhập của kho tiếp nhận sẽ được cộng thêm và lệnh điều phối sẽ xuất hiện trong giao diện của Nhân viên kho được chỉ định.
                     </p>
                 </div>
 
-                <div class="d-flex justify-content-between mt-4">
-                    <button type="button" class="btn btn-secondary" onclick="goToStep(3)">
-                        <i class="bi bi-arrow-left"></i> Quay lại Bước 3
+                <div class="d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="goToStep(3)">
+                        <i class="bi bi-arrow-left me-1"></i> Quay lại Bước 3
                     </button>
-                    <button type="button" class="btn btn-primary" onclick="submitDispatch()">
-                        <i class="bi bi-send-check"></i> Phát lệnh điều phối (Ctrl+S)
+                    <button type="button" class="btn btn-success btn-sm px-3" onclick="submitDispatch()">
+                        <i class="bi bi-send-check me-1"></i> Phát lệnh điều phối (Ctrl+S)
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- STICKY ACTION BAR -->
-        <div class="sticky-action-bar">
-            <div class="action-bar-left">
-                <a href="?route=dieu-phoi/index" class="btn btn-light" onclick="return confirmCancel(event)">
-                    <i class="bi bi-x-circle"></i> Hủy bỏ (Esc)
+        <!-- BOTTOM TOOLBAR -->
+        <div class="card shadow-sm border-0 mt-3">
+            <div class="card-body p-2 d-flex justify-content-between align-items-center bg-white rounded">
+                <a href="?route=dieu-phoi/index" class="btn btn-outline-secondary btn-sm" onclick="return confirmCancel(event)">
+                    <i class="bi bi-x-circle me-1"></i> Hủy bỏ
                 </a>
-            </div>
-            <div class="action-bar-right">
-                <button type="button" class="btn btn-info" onclick="triggerSuggestPositions()">
-                    <i class="bi bi-magic"></i> Gợi ý vị trí
-                </button>
-                <button type="button" class="btn btn-primary" onclick="submitDispatch()">
-                    <i class="bi bi-send-check"></i> Phát lệnh điều phối (Ctrl+S)
-                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="triggerSuggestPositions()">
+                        <i class="bi bi-magic me-1"></i> Gợi ý vị trí
+                    </button>
+                    <button type="button" class="btn btn-success btn-sm px-3" onclick="submitDispatch()">
+                        <i class="bi bi-send-check me-1"></i> Phát lệnh điều phối (Ctrl+S)
+                    </button>
+                </div>
             </div>
         </div>
     </form>
@@ -438,14 +440,6 @@ function goToStep(stepNumber) {
     if (targetPanel) {
         targetPanel.style.display = 'block';
     }
-
-    var stepCards = document.querySelectorAll('.wizard-stepper .step-card');
-    stepCards.forEach(function(card, idx) {
-        card.classList.remove('active');
-        if (idx + 1 === stepNumber) {
-            card.classList.add('active');
-        }
-    });
 }
 
 function triggerSuggestPositions() {
@@ -456,7 +450,7 @@ function triggerSuggestPositions() {
 function submitDispatch() {
     var reqId = document.getElementById('hiddenReqInput') ? document.getElementById('hiddenReqInput').value : '';
     if (!reqId) {
-        alert('<?= \App\Config\Messages::DP_ALT_3_1_EMPTY_REQ ?>');
+        alert('Vui lòng chọn phiếu nhập kho trước khi phát lệnh điều phối!');
         return;
     }
     if (confirm('Xác nhận phát lệnh điều phối nhập kho và giao nhiệm vụ cho nhân viên kho?')) {
@@ -466,7 +460,7 @@ function submitDispatch() {
 }
 
 function confirmCancel(e) {
-    if (!confirm('<?= \App\Config\Messages::DP_CONFIRM_CANCEL ?>')) {
+    if (!confirm('Bạn có chắc chắn muốn hủy bỏ thao tác này?')) {
         e.preventDefault();
         return false;
     }
@@ -480,10 +474,9 @@ document.addEventListener('keydown', function(e) {
         submitDispatch();
     }
     if (e.key === 'Escape') {
-        if (confirm('<?= \App\Config\Messages::DP_CONFIRM_CANCEL ?>')) {
+        if (confirm('Bạn có chắc chắn muốn hủy bỏ thao tác này?')) {
             window.location.href = '?route=dieu-phoi/index';
         }
     }
 });
 </script>
-

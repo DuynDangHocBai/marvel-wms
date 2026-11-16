@@ -1,0 +1,921 @@
+/**
+ * Marvel WMS - KiotViet / ERP / POS Professional Theme
+ * Chuẩn phần mềm quản lý kho & bán hàng ERP/POS: gọn gàng, bố cục khít, hiệu suất cao.
+ */
+
+:root {
+    --kv-primary: #005baa;           /* Xanh thương hiệu KiotViet */
+    --kv-primary-dark: #004582;      /* Xanh đậm active / dropdown */
+    --kv-primary-hover: #006ec9;     /* Xanh hover */
+    --kv-success: #00a65a;           /* Xanh lá thao tác / Thêm mới */
+    --kv-success-hover: #008d4c;
+    --kv-bg: #f3f4f6;                /* Nền xám nhạt toàn trang */
+    --kv-surface: #ffffff;           /* Nền trắng các khối */
+    --kv-border: #d1d5db;            /* Viền xám mỏng */
+    --kv-border-light: #e5e7eb;
+    --kv-text: #1f2937;              /* Chữ chính */
+    --kv-text-muted: #6b7280;        /* Chữ phụ */
+    --kv-star: #f59e0b;              /* Màu sao yêu thích */
+    --kv-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--kv-bg);
+    color: var(--kv-text);
+    font-family: var(--kv-font);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   1. TOP NAVBAR (Thanh tiện ích trên cùng)
+   ========================================================================== */
+.kv-topbar {
+    height: 42px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--kv-border-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    position: relative;
+    z-index: 100;
+}
+
+.kv-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    color: var(--kv-primary);
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.01em;
+}
+
+.kv-brand i {
+    font-size: 20px;
+    color: var(--kv-primary);
+}
+
+.kv-brand-badge {
+    font-size: 10px;
+    font-weight: 700;
+    background: #e0f2fe;
+    color: #0369a1;
+    padding: 2px 6px;
+    border-radius: 4px;
+    text-transform: uppercase;
+}
+
+.kv-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.kv-topbar-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--kv-text-muted);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: all 0.15s;
+}
+
+.kv-topbar-link:hover {
+    color: var(--kv-primary);
+    background: #f1f5f9;
+}
+
+.kv-user-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 10px;
+    background: #f8fafc;
+    border: 1px solid var(--kv-border-light);
+    border-radius: 20px;
+    font-size: 12px;
+    color: var(--kv-text);
+}
+
+.kv-user-pill i.bi-person-circle {
+    font-size: 15px;
+    color: var(--kv-primary);
+}
+
+.kv-logout-btn {
+    color: #dc2626;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    transition: all 0.15s;
+}
+
+.kv-logout-btn:hover {
+    background: #fee2e2;
+}
+
+/* ==========================================================================
+   2. MAIN MENU (Thanh menu ngang nền xanh đậm + Dropdown)
+   ========================================================================== */
+.kv-mainmenu {
+    height: 40px;
+    background: var(--kv-primary);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+    position: relative;
+    z-index: 90;
+}
+
+.kv-nav {
+    display: flex;
+    align-items: stretch;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.kv-nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.kv-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    padding: 0 16px;
+    color: #ffffff;
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    transition: background 0.15s;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+}
+
+.kv-nav-link:hover {
+    background: var(--kv-primary-hover);
+    color: #ffffff;
+}
+
+.kv-nav-item.active .kv-nav-link {
+    background: var(--kv-primary-dark);
+    border-bottom: 3px solid #facc15; /* vạch vàng active KiotViet */
+    color: #ffffff;
+}
+
+/* DROPDOWN MENU KHI HOVER VÀO TAB */
+.kv-dropdown-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 180px;
+    background: var(--kv-primary-dark);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+    border-radius: 0 0 4px 4px;
+    padding: 4px 0;
+    z-index: 1000;
+}
+
+.kv-nav-item:hover .kv-dropdown-menu {
+    display: block;
+}
+
+.kv-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    color: #e2e8f0;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.12s;
+}
+
+.kv-dropdown-item:hover {
+    background: var(--kv-primary-hover);
+    color: #ffffff;
+    padding-left: 20px;
+}
+
+.kv-dropdown-item.active {
+    background: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   3. APP CONTAINER & MAIN CONTENT
+   ========================================================================== */
+.kv-container {
+    width: 100%;
+    padding: 12px 16px;
+    box-sizing: border-box;
+}
+
+/* Layout 2 cột: Sidebar trái (20-25%) và Main content phải (75-80%) */
+.kv-layout-grid {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 12px;
+    align-items: start;
+}
+
+@media (max-width: 1024px) {
+    .kv-layout-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ==========================================================================
+   4. SIDEBAR BỘ LỌC (CỘT TRÁI)
+   ========================================================================== */
+.kv-filter-panel {
+    background: var(--kv-surface);
+    border: 1px solid var(--kv-border);
+    border-radius: 4px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.kv-filter-header {
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--kv-text);
+    border-bottom: 1px solid var(--kv-border-light);
+    background: #f9fafb;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.kv-filter-block {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--kv-border-light);
+}
+
+.kv-filter-block:last-child {
+    border-bottom: none;
+}
+
+.kv-filter-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #374151;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.kv-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #4b5563;
+    margin-bottom: 6px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.kv-checkbox-label input[type="checkbox"],
+.kv-checkbox-label input[type="radio"] {
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--kv-primary);
+}
+
+.kv-checkbox-label:hover {
+    color: var(--kv-primary);
+}
+
+.kv-tree-search {
+    position: relative;
+    margin-bottom: 8px;
+}
+
+.kv-tree-search input {
+    width: 100%;
+    height: 28px;
+    padding: 0 8px 0 24px;
+    border: 1px solid var(--kv-border);
+    border-radius: 3px;
+    font-size: 12px;
+    box-sizing: border-box;
+}
+
+.kv-tree-search i {
+    position: absolute;
+    left: 7px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #9ca3af;
+    font-size: 11px;
+}
+
+.kv-tree-list {
+    max-height: 220px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.kv-tree-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 6px;
+    border-radius: 3px;
+    font-size: 12px;
+    color: #374151;
+    cursor: pointer;
+    transition: background 0.1s;
+}
+
+.kv-tree-item:hover {
+    background: #f3f4f6;
+    color: var(--kv-primary);
+}
+
+.kv-tree-item.active {
+    background: #e0f2fe;
+    color: var(--kv-primary);
+    font-weight: 700;
+}
+
+.kv-tree-count {
+    color: #9ca3af;
+    font-size: 11px;
+}
+
+/* ==========================================================================
+   5. CỘT PHẢI (MAIN CONTENT & DATA TABLE)
+   ========================================================================== */
+.kv-content-panel {
+    background: var(--kv-surface);
+    border: 1px solid var(--kv-border);
+    border-radius: 4px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.kv-toolbar {
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--kv-border-light);
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.kv-page-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #111827;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.kv-search-box {
+    position: relative;
+    width: 280px;
+}
+
+.kv-search-box input {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px 0 30px;
+    border: 1px solid var(--kv-border);
+    border-radius: 3px;
+    font-size: 12.5px;
+    box-sizing: border-box;
+}
+
+.kv-search-box input:focus {
+    outline: none;
+    border-color: var(--kv-primary);
+    box-shadow: 0 0 0 2px rgba(0, 91, 170, 0.15);
+}
+
+.kv-search-box i {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #9ca3af;
+    font-size: 13px;
+}
+
+.kv-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Các nút bấm chuẩn KiotViet */
+.kv-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s;
+    box-sizing: border-box;
+    white-space: nowrap;
+}
+
+/* Nút Thêm mới: Xanh lá cây đậm KiotViet */
+.kv-btn-success {
+    background-color: var(--kv-success);
+    color: #ffffff !important;
+    border-color: var(--kv-success);
+}
+
+.kv-btn-success:hover {
+    background-color: var(--kv-success-hover);
+    border-color: var(--kv-success-hover);
+}
+
+/* Nút phụ: Viền xám, nền trắng */
+.kv-btn-outline {
+    background-color: #ffffff;
+    color: #374151;
+    border-color: var(--kv-border);
+}
+
+.kv-btn-outline:hover {
+    background-color: #f9fafb;
+    border-color: #9ca3af;
+    color: #111827;
+}
+
+.kv-btn-primary {
+    background-color: var(--kv-primary);
+    color: #ffffff !important;
+    border-color: var(--kv-primary);
+}
+
+.kv-btn-primary:hover {
+    background-color: var(--kv-primary-hover);
+}
+
+/* ==========================================================================
+   6. DATA TABLE (Bố cục khít, tiết kiệm không gian)
+   ========================================================================== */
+.kv-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.kv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    text-align: left;
+}
+
+.kv-table thead th {
+    background-color: #f3f4f6;
+    color: #111827;
+    font-weight: 700;
+    padding: 8px 10px;
+    border-bottom: 1px solid #d1d5db;
+    border-top: 1px solid var(--kv-border-light);
+    white-space: nowrap;
+    user-select: none;
+}
+
+.kv-table tbody tr {
+    border-bottom: 1px solid #e5e7eb;
+    transition: background-color 0.1s;
+}
+
+.kv-table tbody tr:hover {
+    background-color: #f9fafb;
+}
+
+.kv-table tbody td {
+    padding: 6px 10px;
+    vertical-align: middle;
+    color: #374151;
+}
+
+.kv-star-icon {
+    color: #d1d5db;
+    cursor: pointer;
+    font-size: 14px;
+    transition: color 0.15s;
+}
+
+.kv-star-icon:hover,
+.kv-star-icon.active {
+    color: var(--kv-star);
+}
+
+.kv-thumb {
+    width: 36px;
+    height: 36px;
+    border-radius: 3px;
+    border: 1px solid #e5e7eb;
+    background: #f9fafb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #9ca3af;
+    font-size: 16px;
+    object-fit: cover;
+}
+
+.kv-sku-link {
+    color: var(--kv-primary);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.kv-sku-link:hover {
+    text-decoration: underline;
+}
+
+.kv-product-name {
+    font-weight: 600;
+    color: #111827;
+}
+
+.kv-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.kv-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.kv-badge-nvl { background: #e0f2fe; color: #0284c7; }
+.kv-badge-tp  { background: #dcfce7; color: #16a34a; }
+.kv-badge-pkg { background: #fef3c7; color: #d97706; }
+.kv-badge-active { background: #d1fae5; color: #065f46; }
+.kv-badge-inactive { background: #fee2e2; color: #991b1b; }
+
+/* Phân trang chân bảng */
+.kv-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: #f9fafb;
+    border-top: 1px solid var(--kv-border-light);
+    font-size: 12px;
+    color: var(--kv-text-muted);
+}
+
+/* ==========================================================================
+   7. DASHBOARD THEME (ERP / KIOTVIET POS STYLE)
+   ========================================================================== */
+.kv-dashboard-wrap {
+    max-width: 1440px;
+    margin: 0 auto;
+}
+
+/* Thẻ Welcome Lời chào */
+.kv-welcome-card {
+    background: var(--kv-surface);
+    border: 1px solid var(--kv-border-light);
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.kv-welcome-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.kv-welcome-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #e0f2fe;
+    color: var(--kv-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+}
+
+.kv-welcome-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #111827;
+    margin: 0 0 4px 0;
+    letter-spacing: -0.01em;
+}
+
+.kv-welcome-subtitle {
+    font-size: 12.5px;
+    color: var(--kv-text-muted);
+    margin: 0;
+}
+
+.kv-welcome-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Lưới Card Thống kê (Grid 3 hoặc 4 cột) */
+.kv-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+@media (max-width: 1200px) {
+    .kv-kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .kv-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.kv-stat-card {
+    background: var(--kv-surface);
+    border: 1px solid var(--kv-border-light);
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: all 0.15s ease-in-out;
+    position: relative;
+    overflow: hidden;
+}
+
+.kv-stat-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);
+    transform: translateY(-1px);
+}
+
+.kv-stat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.kv-stat-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+}
+
+.kv-stat-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+}
+
+/* Icon Tints */
+.kv-stat-card.tint-blue .kv-stat-icon {
+    background: #eff6ff;
+    color: #2563eb;
+}
+.kv-stat-card.tint-blue {
+    border-top: 3px solid #2563eb;
+}
+
+.kv-stat-card.tint-green .kv-stat-icon {
+    background: #f0fdf4;
+    color: #16a34a;
+}
+.kv-stat-card.tint-green {
+    border-top: 3px solid #16a34a;
+}
+
+.kv-stat-card.tint-orange .kv-stat-icon {
+    background: #fffbeb;
+    color: #d97706;
+}
+.kv-stat-card.tint-orange {
+    border-top: 3px solid #d97706;
+}
+
+.kv-stat-card.tint-purple .kv-stat-icon {
+    background: #faf5ff;
+    color: #9333ea;
+}
+.kv-stat-card.tint-purple {
+    border-top: 3px solid #9333ea;
+}
+
+.kv-stat-value-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.kv-stat-number {
+    font-size: 28px;
+    font-weight: 800;
+    color: #111827;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.kv-stat-unit {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--kv-text-muted);
+}
+
+.kv-stat-desc {
+    font-size: 11.5px;
+    color: #6b7280;
+    line-height: 1.4;
+}
+
+/* Card Lớn Chức năng được phân quyền */
+.kv-section-card {
+    background: var(--kv-surface);
+    border: 1px solid var(--kv-border-light);
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    margin-bottom: 16px;
+    overflow: hidden;
+}
+
+.kv-section-header {
+    padding: 12px 18px;
+    background: #f9fafb;
+    border-bottom: 1px solid var(--kv-border-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.kv-section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #111827;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.kv-section-body {
+    padding: 18px;
+}
+
+/* Lưới Danh sách Chức năng phân quyền */
+.kv-shortcuts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 14px;
+}
+
+.kv-shortcut-item {
+    background: #f9fafb;
+    border: 1px solid var(--kv-border-light);
+    border-radius: 6px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: all 0.15s ease;
+}
+
+.kv-shortcut-item:hover {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+    transform: translateY(-1px);
+}
+
+.kv-shortcut-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.kv-shortcut-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 6px;
+    background: #e0f2fe;
+    color: var(--kv-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+}
+
+.kv-shortcut-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #111827;
+    margin: 0 0 4px 0;
+}
+
+.kv-shortcut-desc {
+    font-size: 12px;
+    color: var(--kv-text-muted);
+    line-height: 1.5;
+    margin: 0 0 14px 0;
+}
+
+.kv-shortcut-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    color: var(--kv-text);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    transition: all 0.12s;
+}
+
+.kv-shortcut-btn:hover {
+    background: var(--kv-primary);
+    border-color: var(--kv-primary);
+    color: #ffffff !important;
+}
+
+/* Banner phiên bảo mật KiotViet */
+.kv-security-banner {
+    background: #f8fafc;
+    border: 1px solid var(--kv-border-light);
+    border-left: 3px solid var(--kv-primary);
+    border-radius: 4px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--kv-text-muted);
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
