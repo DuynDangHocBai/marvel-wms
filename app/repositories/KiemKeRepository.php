@@ -23,56 +23,118 @@ class KiemKeRepository
     /**
      * Lấy danh sách biên bản kiểm kê kèm bộ lọc tìm kiếm.
      */
+
     public function getAll(array $filters = []): array
     {
-        $sql = "SELECT b.maBienBan, b.ngayKiemKe, b.maKho, k.tenKho, b.maNhanVienLap,
-                       nv.hoTen AS tenNhanVienLap, b.trangThai, b.ngayCapNhat,
-                       b.tongGiaTriThua, b.tongGiaTriThieu, b.tongGiaTriChenhLech,
-                       b.giaTriChenhLechRong,
-                       COUNT(c.id) AS soMatHang
-                FROM bien_ban_kiem_ke b
-                LEFT JOIN kho k ON b.maKho = k.maKho
-                LEFT JOIN nhan_vien nv ON b.maNhanVienLap = nv.maNhanVien
-                LEFT JOIN chi_tiet_kiem_ke c ON b.maBienBan = c.maBienBan
-                WHERE 1=1";
+        $sql = "
+        SELECT
+            b.maBienBan,
+            b.ngayKiemKe,
+            b.maKho,
+            k.tenKho,
+            b.maNhanVienLap,
+            nv.hoTen AS tenNhanVienLap,
+            b.trangThai,
+            b.ngayCapNhat,
+            b.tongGiaTriThua,
+            b.tongGiaTriThieu,
+            b.tongGiaTriChenhLech,
+            b.giaTriChenhLechRong,
+            COUNT(DISTINCT c.maSKU) AS soMatHang
+
+        FROM bien_ban_kiem_ke b
+
+        LEFT JOIN kho k
+            ON b.maKho = k.maKho
+
+        LEFT JOIN nhan_vien nv
+            ON b.maNhanVienLap = nv.maNhanVien
+
+        LEFT JOIN chi_tiet_kiem_ke c
+            ON b.maBienBan = c.maBienBan
+
+        WHERE 1 = 1
+    ";
 
         $params = [];
 
-        if (!empty($filters['keyword'])) {
-            $sql .= " AND (b.maBienBan LIKE :kw OR k.tenKho LIKE :kw2)";
-            $params['kw'] = '%' . trim($filters['keyword']) . '%';
-            $params['kw2'] = '%' . trim($filters['keyword']) . '%';
+        // Tìm theo mã biên bản, mã kho hoặc tên kho
+        $keyword = trim((string) ($filters['keyword'] ?? ''));
+
+        if ($keyword !== '') {
+            $sql .= "
+            AND (
+                b.maBienBan LIKE :keyword1
+                OR b.maKho LIKE :keyword2
+                OR k.tenKho LIKE :keyword3
+            )
+        ";
+
+            $search = '%' . $keyword . '%';
+
+            $params['keyword1'] = $search;
+            $params['keyword2'] = $search;
+            $params['keyword3'] = $search;
         }
 
-        if (!empty($filters['maKho'])) {
+        // Lọc theo kho
+        $maKho = trim((string) ($filters['maKho'] ?? ''));
+
+        if ($maKho !== '') {
             $sql .= " AND b.maKho = :maKho";
-            $params['maKho'] = $filters['maKho'];
+            $params['maKho'] = $maKho;
         }
 
-        if (!empty($filters['trangThai'])) {
+        // Lọc theo trạng thái
+        $trangThai = trim((string) ($filters['trangThai'] ?? ''));
+
+        if ($trangThai !== '') {
             $sql .= " AND b.trangThai = :trangThai";
-            $params['trangThai'] = $filters['trangThai'];
+            $params['trangThai'] = $trangThai;
         }
 
-        if (!empty($filters['tuNgay'])) {
+        // Lọc từ ngày
+        $tuNgay = trim((string) ($filters['tuNgay'] ?? ''));
+
+        if ($tuNgay !== '') {
             $sql .= " AND b.ngayKiemKe >= :tuNgay";
-            $params['tuNgay'] = $filters['tuNgay'];
+            $params['tuNgay'] = $tuNgay;
         }
 
-        if (!empty($filters['denNgay'])) {
+        // Lọc đến ngày
+        $denNgay = trim((string) ($filters['denNgay'] ?? ''));
+
+        if ($denNgay !== '') {
             $sql .= " AND b.ngayKiemKe <= :denNgay";
-            $params['denNgay'] = $filters['denNgay'];
+            $params['denNgay'] = $denNgay;
         }
 
-        $sql .= " GROUP BY b.maBienBan, b.ngayKiemKe, b.maKho, k.tenKho, b.maNhanVienLap,
-                           nv.hoTen, b.trangThai, b.ngayCapNhat, b.tongGiaTriThua,
-                           b.tongGiaTriThieu, b.tongGiaTriChenhLech, b.giaTriChenhLechRong
-                  ORDER BY b.ngayKiemKe DESC, b.maBienBan DESC";
+        $sql .= "
+        GROUP BY
+            b.maBienBan,
+            b.ngayKiemKe,
+            b.maKho,
+            k.tenKho,
+            b.maNhanVienLap,
+            nv.hoTen,
+            b.trangThai,
+            b.ngayCapNhat,
+            b.tongGiaTriThua,
+            b.tongGiaTriThieu,
+            b.tongGiaTriChenhLech,
+            b.giaTriChenhLechRong
+
+        ORDER BY
+            b.ngayKiemKe DESC,
+            b.maBienBan DESC
+    ";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
+
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+
 
     /**
      * Tìm biên bản theo mã kèm chi tiết mặt hàng kiểm kê.
@@ -203,8 +265,8 @@ class KiemKeRepository
                 'maNhanVienCapNhat'  => $maNhanVien,
                 'tongGiaTriThua'     => $calculatedResult['tongThua'],
                 'tongGiaTriThieu'    => $calculatedResult['tongThieu'],
-                'tongGiaTriChenhLech'=> $tongChenhLech,
-                'giaTriChenhLechRong'=> $calculatedResult['giaTriRong'],
+                'tongGiaTriChenhLech' => $tongChenhLech,
+                'giaTriChenhLechRong' => $calculatedResult['giaTriRong'],
                 'chiTiet'            => $calculatedResult['chiTiet']
             ];
 
@@ -230,5 +292,227 @@ class KiemKeRepository
             throw $e;
         }
     }
-}
+    public function getStockItemsByWarehouse(string $maKho): array
+    {
+        $sql = "
+        SELECT
+            t.maSKU,
+            m.tenHang,
+            m.loaiHang,
+            m.donViTinh,
+            t.maLo,
+            l.soLo,
+            l.ngayHetHan,
+            t.maViTri,
+            t.soLuongThucTe AS soLuongSoSach,
+            m.giaNhap AS donGia
+        FROM ton_kho t
+        INNER JOIN vi_tri_luu_kho v
+            ON t.maViTri = v.maViTri
+        INNER JOIN lo_hang l
+            ON t.maLo = l.maLo
+            AND t.maSKU = l.maSKU
+        INNER JOIN mat_hang m
+            ON t.maSKU = m.maSKU
+        WHERE v.maKho = :maKho
+        ORDER BY t.maSKU, t.maLo, t.maViTri
+    ";
 
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['maKho' => $maKho]);
+
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Tạo biên bản kiểm kê mới và lưu chi tiết kiểm kê.
+     */
+    public function createStocktake(
+        string $ngayKiemKe,
+        string $maKho,
+        string $maNhanVien,
+        array $items,
+        array $inputActual,
+        ?string $maTaiKhoan = null
+    ): string {
+        try {
+            $this->db->beginTransaction();
+
+            // Khóa kho để tránh tạo kiểm kê đồng thời không nhất quán.
+            $lockWarehouse = $this->db->prepare(
+                "SELECT maKho FROM kho
+             WHERE maKho = :maKho AND trangThai = 'HOAT_DONG'
+             FOR UPDATE"
+            );
+            $lockWarehouse->execute(['maKho' => $maKho]);
+
+            if (!$lockWarehouse->fetch(PDO::FETCH_ASSOC)) {
+                throw new Exception('Kho không tồn tại hoặc đã ngừng hoạt động.');
+            }
+
+            // Lấy lại tồn kho mới nhất của kho.
+            $sqlItems = "
+            SELECT
+                t.maSKU,
+                m.tenHang,
+                m.loaiHang,
+                m.donViTinh,
+                t.maLo,
+                l.soLo,
+                l.ngayHetHan,
+                t.maViTri,
+                t.soLuongThucTe AS soLuongSoSach,
+                m.giaNhap AS donGia
+            FROM ton_kho t
+            INNER JOIN vi_tri_luu_kho v
+                ON t.maViTri = v.maViTri
+            INNER JOIN lo_hang l
+                ON t.maLo = l.maLo
+                AND t.maSKU = l.maSKU
+            INNER JOIN mat_hang m
+                ON t.maSKU = m.maSKU
+            WHERE v.maKho = :maKho
+            ORDER BY t.maSKU, t.maLo, t.maViTri
+            FOR UPDATE
+        ";
+
+            $stmtItems = $this->db->prepare($sqlItems);
+            $stmtItems->execute(['maKho' => $maKho]);
+            $stockItems = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
+
+            if (empty($stockItems)) {
+                throw new Exception('Kho không có mặt hàng tồn kho để kiểm kê.');
+            }
+
+            // Sinh mã biên bản.
+            $maBienBan = 'KK' . date('YmdHis') . strtoupper(bin2hex(random_bytes(4)));
+
+            // Tạo biên bản.
+            $sqlHeader = "
+            INSERT INTO bien_ban_kiem_ke (
+                maBienBan,
+                ngayKiemKe,
+                maKho,
+                maNhanVienLap,
+                trangThai,
+                tongGiaTriThua,
+                tongGiaTriThieu,
+                tongGiaTriChenhLech,
+                giaTriChenhLechRong
+            ) VALUES (
+                :maBienBan,
+                :ngayKiemKe,
+                :maKho,
+                :maNhanVien,
+                'DANG_KIEM_KE',
+                0,
+                0,
+                0,
+                0
+            )
+        ";
+
+            $stmtHeader = $this->db->prepare($sqlHeader);
+            $stmtHeader->execute([
+                'maBienBan' => $maBienBan,
+                'ngayKiemKe' => $ngayKiemKe,
+                'maKho' => $maKho,
+                'maNhanVien' => $maNhanVien,
+            ]);
+
+            // Tạo chi tiết kiểm kê.
+            $sqlDetail = "
+            INSERT INTO chi_tiet_kiem_ke (
+                maBienBan,
+                maSKU,
+                maLo,
+                maViTri,
+                soLuongSoSach,
+                soLuongThucTe,
+                donGia
+            ) VALUES (
+                :maBienBan,
+                :maSKU,
+                :maLo,
+                :maViTri,
+                :soLuongSoSach,
+                :soLuongThucTe,
+                :donGia
+            )
+        ";
+
+            $stmtDetail = $this->db->prepare($sqlDetail);
+            $seen = [];
+
+            foreach ($stockItems as $item) {
+                $key = $item['maLo'] . '|' . $item['maViTri'];
+
+                if (isset($seen[$key])) {
+                    throw new Exception("Dữ liệu tồn kho bị trùng lô và vị trí: {$key}.");
+                }
+                $seen[$key] = true;
+
+                $actual = $inputActual[$key] ?? null;
+
+                if ($actual !== null && $actual !== '') {
+                    if (!is_numeric($actual) || (float)$actual < 0) {
+                        throw new Exception("Số lượng thực tế không hợp lệ tại {$key}.");
+                    }
+                } else {
+                    $actual = null;
+                }
+
+                $stmtDetail->execute([
+                    'maBienBan' => $maBienBan,
+                    'maSKU' => $item['maSKU'],
+                    'maLo' => $item['maLo'],
+                    'maViTri' => $item['maViTri'],
+                    'soLuongSoSach' => $item['soLuongSoSach'],
+                    'soLuongThucTe' => $actual,
+                    'donGia' => $item['donGia'],
+                ]);
+            }
+
+            // Ghi nhật ký.
+            NhatKyService::ghi(
+                $maTaiKhoan,
+                'kiem-ke',
+                'TAO_BIEN_BAN',
+                "Tạo biên bản kiểm kê {$maBienBan} tại kho {$maKho}."
+            );
+
+            $this->db->commit();
+
+            return $maBienBan;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            error_log('[KiemKeRepository::createStocktake] ' . $e->getMessage());
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Kiểm tra kho có tồn tại và đang hoạt động hay không.
+     */
+    public function isActiveWarehouse(string $maKho): bool
+    {
+        $sql = "
+        SELECT COUNT(*)
+        FROM kho
+        WHERE maKho = :maKho
+          AND trangThai = 'HOAT_DONG'
+    ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            ':maKho' => $maKho
+        ]);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+}
