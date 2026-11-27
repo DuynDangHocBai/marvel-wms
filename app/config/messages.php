@@ -75,6 +75,21 @@ class Messages
     public const HL_EXC_15_1_SAVE_FAILED   = 'Không thể lưu đề xuất xử lý hàng lỗi hỏng.';
     public const HL_CONFIRM_CANCEL         = 'Bạn có chắc chắn muốn hủy lập đề xuất xử lý hàng lỗi hỏng này?';
 
+    // ==========================================
+    // UC: TÌM KIẾM ĐƠN YÊU CẦU NHẬP KHO (Cao Xuân Nguyên)
+    // ==========================================
+    public const YCN_EXC_5_1_INVALID       = 'Điều kiện tìm kiếm không hợp lệ.';
+    public const YCN_EXC_6_1_NOT_FOUND     = 'Không tìm thấy đơn yêu cầu nhập kho phù hợp.';
+
+    // ==========================================
+    // UC: LẬP PHIẾU XUẤT KHO (Cao Xuân Nguyên)
+    // ==========================================
+    public const PX_SUCCESS                = 'Lập phiếu xuất kho thành công';
+    public const PX_CHECK_OK               = 'Thông tin phiếu xuất hợp lệ. Vui lòng kiểm tra lại và chọn "Lưu phiếu".';
+    public const PX_EXC_6_1_INVALID_QTY    = 'Số lượng xuất không hợp lệ (vượt quá số lượng cần xuất hoặc số lượng tồn kho).';
+    public const PX_EXC_10_1_SAVE_FAILED   = 'Không thể lưu phiếu xuất kho.';
+    public const PX_CONFIRM_CANCEL         = 'Bạn có chắc chắn muốn hủy lập phiếu xuất kho này?';
+
     /**
      * Lấy mảng toàn bộ thông báo
      */
@@ -135,6 +150,17 @@ class Messages
             'hl_exc_12_1_missing_info' => self::HL_EXC_12_1_MISSING_INFO,
             'hl_exc_15_1_save_failed' => self::HL_EXC_15_1_SAVE_FAILED,
             'hl_confirm_cancel'      => self::HL_CONFIRM_CANCEL,
+
+            // Tìm kiếm đơn yêu cầu nhập kho
+            'ycn_exc_5_1_invalid'    => self::YCN_EXC_5_1_INVALID,
+            'ycn_exc_6_1_not_found'  => self::YCN_EXC_6_1_NOT_FOUND,
+
+            // Lập phiếu xuất kho
+            'px_success'             => self::PX_SUCCESS,
+            'px_check_ok'            => self::PX_CHECK_OK,
+            'px_exc_6_1_invalid_qty' => self::PX_EXC_6_1_INVALID_QTY,
+            'px_exc_10_1_save_failed' => self::PX_EXC_10_1_SAVE_FAILED,
+            'px_confirm_cancel'      => self::PX_CONFIRM_CANCEL,
         ];
     }
 }

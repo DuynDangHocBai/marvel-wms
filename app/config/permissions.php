@@ -96,6 +96,28 @@ return [
             'write'       => ['QLK'],
         ],
 
+        // 6c. Tìm kiếm đơn yêu cầu nhập kho (Cao Xuân Nguyên)
+        'yeu-cau-nhap' => [
+            'name'        => 'Tìm kiếm đơn yêu cầu nhập',
+            'description' => 'Tra cứu đơn yêu cầu nhập kho theo mã, kho nhập, người yêu cầu, thời gian và trạng thái',
+            'group'       => 'KHO',
+            'icon'        => 'bi-search',
+            'default_url' => '?route=yeu-cau-nhap/index',
+            'view'        => ['QLK', 'BGD'],
+            'write'       => [], // Use Case chỉ đọc
+        ],
+
+        // 6d. Lập phiếu xuất kho (Cao Xuân Nguyên)
+        'phieu-xuat' => [
+            'name'        => 'Lập phiếu xuất kho',
+            'description' => 'Lập phiếu xuất kho theo lệnh điều phối xuất và cập nhật số lượng tồn kho',
+            'group'       => 'KHO',
+            'icon'        => 'bi-box-arrow-right',
+            'default_url' => '?route=phieu-xuat/index',
+            'view'        => ['NVK', 'QLK', 'BGD'],
+            'write'       => ['NVK'],
+        ],
+
         // 6b. Quản lý thông tin sản phẩm (UC 2.2.2)
         'products' => [
             'name'        => 'Thông tin sản phẩm',

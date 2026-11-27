@@ -86,7 +86,7 @@ class HangLoiController extends Controller
                     Flash::info('Đã tổng hợp giá trị dự kiến thành công.');
                     $preview = $validated;
                 } else {
-                    Flash::error(implode('<br>', $validated['errors']));
+                    Flash::error(implode(' ', $validated['errors']));
                 }
 
                 $this->render('hang_loi/create', [
@@ -101,7 +101,7 @@ class HangLoiController extends Controller
 
             if ($action === 'save') {
                 if (!$validated['valid']) {
-                    Flash::error('Không thể lưu do thông tin chưa hợp lệ:<br>' . implode('<br>', $validated['errors']));
+                    Flash::error('Không thể lưu do thông tin chưa hợp lệ: ' . implode(' ', $validated['errors']));
                     $this->render('hang_loi/create', [
                         'pageTitle'   => 'Lập đề xuất xử lý hàng lỗi hỏng',
                         'items'       => $items,
