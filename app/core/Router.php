@@ -17,6 +17,7 @@ use App\Controllers\LenhDieuPhoiController;
 use App\Controllers\TaiKhoanController;
 use App\Controllers\NhatKyController;
 use App\Controllers\MatHangController;
+use App\Controllers\LoHangController;
 
 /**
  * Router điều hướng request dựa trên mảng whitelist cố định.
@@ -41,6 +42,10 @@ class Router
         // Xử lý lỗi
         'error/forbidden'       => [ErrorController::class, 'forbidden'],
         'error/not-found'       => [ErrorController::class, 'notFound'],
+
+        // Tra cứu thông tin theo lô
+        'tra-cuu-lo/index'  => [LoHangController::class, 'index'],
+        'tra-cuu-lo/detail' => [LoHangController::class, 'detail'],
 
         // Phân hệ Kế hoạch
         'ke-hoach-san-xuat/index'   => [KeHoachSanXuatController::class, 'index'],
@@ -134,4 +139,3 @@ class Router
         $controller->$action();
     }
 }
-
