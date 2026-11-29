@@ -176,6 +176,33 @@ class DeNghiMuaRepository
     }
 
     /**
+     * Lấy thông tin NVL hoặc bao bì đang kinh doanh.
+     * Cho phép bao bì nếu nó thuộc BOM của kế hoạch sản xuất.
+     */
+    public function getMaterialBySku(string $maSKU): ?array
+    {
+        $sql = "SELECT mh.maSKU, mh.tenHang, mh.donViTinh,
+                   mh.giaNhap, mh.tonToiThieu,
+                   mh.loaiHang, mh.trangThai,
+                   COALESCE(tk.tonKhaDung, 0.000) AS tonKhaDung,
+                   COALESCE(hdv.hangDangVe, 0.000) AS hangDangVe
+            FROM mat_hang mh
+            LEFT JOIN vw_ton_kho_kha_dung tk ON mh.maSKU = tk.maSKU
+            LEFT JOIN vw_hang_dang_ve hdv ON mh.maSKU = hdv.maSKU
+            WHERE mh.maSKU = :sku
+              AND mh.loaiHang IN ('NGUYEN_VAT_LIEU', 'BAO_BI')
+              AND mh.trangThai = 'DANG_KINH_DOANH'
+            LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['sku' => $maSKU]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    /**
      * Sinh mã đề nghị: DNM-YYYYMMDD-NNNN
      */
     public function generateMaDeNghi(): string
@@ -198,46 +225,206 @@ class DeNghiMuaRepository
     }
 
     /**
-     * Tạo đề nghị mua NVL trong transaction
+     * Tạo đề nghị mua NVL.
+     * Toàn bộ dữ liệu nhu cầu, tồn kho, hàng đang về và giá nhập
+     * đều được truy vấn lại từ database, không tin dữ liệu từ form.
      */
-    public function createProposal(array $formData, string $maNhanVien, ?string $maTaiKhoan = null): string
-    {
+
+    public function createProposal(
+        array $formData,
+        string $maNhanVien,
+        ?string $maTaiKhoan = null
+    ): string {
         $wasInTransaction = $this->db->inTransaction();
+
         if (!$wasInTransaction) {
             $this->db->beginTransaction();
         }
 
         try {
-            $maDNM = $this->generateMaDeNghi();
-            $maKeHoach = !empty($formData['maKeHoach']) ? $formData['maKeHoach'] : null;
-            $ngayCanHang = !empty($formData['ngayCanHang']) ? $formData['ngayCanHang'] : date('Y-m-d', strtotime('+7 days'));
-            $lyDo = $formData['lyDo'] ?? '';
+            $maKeHoach = trim((string)($formData['maKeHoach'] ?? ''));
+            $maKeHoach = $maKeHoach !== '' ? $maKeHoach : null;
 
-            // Tính tổng tiền dự kiến
+            $ngayCanHang = trim((string)($formData['ngayCanHang'] ?? ''));
+            $lyDo = trim((string)($formData['lyDo'] ?? ''));
             $items = $formData['items'] ?? [];
+
+            if ($ngayCanHang === '') {
+                throw new \RuntimeException('Vui lòng nhập ngày cần hàng.');
+            }
+
+            $date = \DateTime::createFromFormat('!Y-m-d', $ngayCanHang);
+            if (!$date || $date->format('Y-m-d') !== $ngayCanHang) {
+                throw new \RuntimeException('Ngày cần hàng không hợp lệ.');
+            }
+
+            if ($ngayCanHang < date('Y-m-d')) {
+                throw new \RuntimeException('Ngày cần hàng không được nhỏ hơn ngày hiện tại.');
+            }
+
+            if (!is_array($items) || empty($items)) {
+                throw new \RuntimeException('Danh sách nguyên vật liệu không được để trống.');
+            }
+
+            // Kiểm tra lại kế hoạch ngay tại thời điểm lưu.
+            $planDemandMap = [];
+
+            if ($maKeHoach !== null) {
+                $plan = $this->getPlanHeader($maKeHoach);
+
+                if (!$plan) {
+                    throw new \RuntimeException('Không tìm thấy kế hoạch sản xuất đã chọn.');
+                }
+
+                if ($plan['trangThai'] !== 'DA_DUYET') {
+                    throw new \RuntimeException('Kế hoạch sản xuất không còn ở trạng thái đã duyệt.');
+                }
+
+                foreach ($this->getNVLDemandForPlan($maKeHoach) as $demand) {
+                    $planDemandMap[$demand['maSKU']] = $demand;
+                }
+            }
+
+            $normalizedItems = [];
+            $seenSku = [];
             $tongTien = 0.0;
+            $validItemCount = 0;
+            $lineReasons = [];
 
-            // Truy vấn đơn giá nhập của các mặt hàng
-            $skuList = array_column($items, 'maSKU');
-            $priceMap = [];
-            if (!empty($skuList)) {
-                $placeholders = implode(',', array_fill(0, count($skuList), '?'));
-                $pStmt = $this->db->prepare("SELECT maSKU, giaNhap FROM mat_hang WHERE maSKU IN ($placeholders)");
-                $pStmt->execute($skuList);
-                $priceMap = $pStmt->fetchAll(PDO::FETCH_KEY_PAIR);
+            foreach ($items as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+
+                $sku = strtoupper(trim((string)($item['maSKU'] ?? '')));
+                $qtyRaw = $item['soLuongMua'] ?? '';
+
+
+                if ($sku === '') {
+                    throw new \RuntimeException('Có dòng nguyên vật liệu chưa có mã SKU.');
+                }
+
+                if ($qtyRaw === '' || !is_numeric($qtyRaw)) {
+                    throw new \RuntimeException("Số lượng mua của {$sku} không hợp lệ.");
+                }
+
+                $qty = (float)$qtyRaw;
+
+                if (!is_finite($qty) || $qty < 0) {
+                    throw new \RuntimeException("Số lượng mua của {$sku} không được nhỏ hơn 0.");
+                }
+
+                // Không lưu dòng có số lượng mua bằng 0.
+                if ($qty == 0.0) {
+                    continue;
+                }
+
+                // Chỉ kiểm tra trùng đối với mặt hàng thực sự được mua.
+                if (isset($seenSku[$sku])) {
+                    throw new \RuntimeException("Nguyên vật liệu {$sku} bị trùng trong danh sách.");
+                }
+
+                $seenSku[$sku] = true;
+
+                $material = $this->getMaterialBySku($sku);
+
+                if (!$material) {
+                    throw new \RuntimeException("Nguyên vật liệu {$sku} không tồn tại hoặc đã ngừng kinh doanh.");
+                }
+                $isInPlan = isset($planDemandMap[$sku]);
+
+                if (
+                    !$isInPlan &&
+                    ($material['loaiHang'] ?? '') !== 'NGUYEN_VAT_LIEU'
+                ) {
+                    throw new \RuntimeException(
+                        "Mặt hàng {$sku} không phải nguyên vật liệu hợp lệ để thêm ngoài kế hoạch."
+                    );
+                }
+                // Nếu NVL thuộc BOM của kế hoạch thì lấy nhu cầu tính từ BOM.
+                if (isset($planDemandMap[$sku])) {
+                    $source = $planDemandMap[$sku];
+                    $ngoaiKeHoach = 0;
+                } else {
+                    // Không thuộc BOM hoặc không có kế hoạch: xem là NVL ngoài kế hoạch.
+                    $source = $material;
+                    $source['nhuCauSX'] = 0;
+                    $ngoaiKeHoach = 1;
+                }
+
+                $nhuCauSX = max(0, (float)($source['nhuCauSX'] ?? 0));
+                $tonKhaDung = max(0, (float)($material['tonKhaDung'] ?? 0));
+                $tonToiThieu = max(0, (float)($material['tonToiThieu'] ?? 0));
+                $hangDangVe = max(0, (float)($material['hangDangVe'] ?? 0));
+                $giaNhap = max(0, (float)($material['giaNhap'] ?? 0));
+
+                // Tính lại số lượng đề xuất bằng dữ liệu mới nhất trong database.
+                $soLuongDeXuat = max(
+                    0,
+                    $nhuCauSX + $tonToiThieu - $tonKhaDung - $hangDangVe
+                );
+
+                $thanhTien = $qty * $giaNhap;
+                $tongTien += $thanhTien;
+
+                $validItemCount++;
+
+                $lineReason = trim((string)($item['lyDoRieng'] ?? ''));
+
+                if ($ngoaiKeHoach === 1 && $lineReason !== '') {
+                    $lineReasons[] = "{$sku}: {$lineReason}";
+                }
+
+                $normalizedItems[] = [
+                    'maSKU'         => $sku,
+                    'nhuCauSX'      => $nhuCauSX,
+                    'tonKhaDung'    => $tonKhaDung,
+                    'tonToiThieu'   => $tonToiThieu,
+                    'hangDangVe'    => $hangDangVe,
+                    'soLuongDeXuat' => $soLuongDeXuat,
+                    'soLuongMua'    => $qty,
+                    'giaNhap'       => $giaNhap,
+                    'thanhTien'     => $thanhTien,
+                    'ngoaiKeHoach'  => $ngoaiKeHoach,
+                ];
             }
 
-            foreach ($items as $it) {
-                $qty = (float)($it['soLuongMua'] ?? 0);
-                $sku = $it['maSKU'] ?? '';
-                $price = (float)($priceMap[$sku] ?? 0);
-                $tongTien += ($qty * $price);
+            if ($validItemCount === 0) {
+                throw new \RuntimeException('Đề nghị mua phải có ít nhất một nguyên vật liệu với số lượng mua lớn hơn 0.');
             }
 
-            // 1. Lưu de_nghi_mua_nvl
-            $dnmSql = "INSERT INTO de_nghi_mua_nvl 
-                       (maDeNghi, maNhanVienLap, maKeHoach, ngayLap, ngayCanHang, trangThai, tongTienDuKien, lyDo)
-                       VALUES (:maDNM, :maNV, :maKH, NOW(), :ngayCanHang, 'CHO_DUYET', :tongTien, :lyDo)";
+            if (!empty($lineReasons)) {
+                $lyDo .= ($lyDo !== '' ? "\n" : '')
+                    . "Giải trình NVL ngoài kế hoạch:\n"
+                    . implode("\n", $lineReasons);
+            }
+
+            $maDNM = $this->generateMaDeNghi();
+
+            // 1. Lưu thông tin đề nghị.
+            $dnmSql = "INSERT INTO de_nghi_mua_nvl
+                   (
+                       maDeNghi,
+                       maNhanVienLap,
+                       maKeHoach,
+                       ngayLap,
+                       ngayCanHang,
+                       trangThai,
+                       tongTienDuKien,
+                       lyDo
+                   )
+                   VALUES
+                   (
+                       :maDNM,
+                       :maNV,
+                       :maKH,
+                       NOW(),
+                       :ngayCanHang,
+                       'CHO_DUYET',
+                       :tongTien,
+                       :lyDo
+                   )";
+
             $dnmStmt = $this->db->prepare($dnmSql);
             $dnmStmt->execute([
                 'maDNM'       => $maDNM,
@@ -245,39 +432,63 @@ class DeNghiMuaRepository
                 'maKH'        => $maKeHoach,
                 'ngayCanHang' => $ngayCanHang,
                 'tongTien'    => $tongTien,
-                'lyDo'        => $lyDo,
+                'lyDo'        => $lyDo !== '' ? $lyDo : null,
             ]);
 
-            // 2. Lưu chi_tiet_de_nghi_mua_nvl
-            $ctSql = "INSERT INTO chi_tiet_de_nghi_mua_nvl 
-                      (maDeNghi, maSKU, nhuCauSX, tonKhaDung, tonToiThieu, hangDangVe, soLuongDeXuat, soLuongMua, ngoaiKeHoach)
-                      VALUES (:maDNM, :sku, :nhuCau, :tonKD, :tonTT, :hangDV, :deXuat, :mua, :ngoaiKH)";
+            // 2. Lưu chi tiết bằng dữ liệu đã chuẩn hóa từ database.
+            $ctSql = "INSERT INTO chi_tiet_de_nghi_mua_nvl
+                  (
+                      maDeNghi,
+                      maSKU,
+                      nhuCauSX,
+                      tonKhaDung,
+                      tonToiThieu,
+                      hangDangVe,
+                      soLuongDeXuat,
+                      soLuongMua,
+                      ngoaiKeHoach
+                  )
+                  VALUES
+                  (
+                      :maDNM,
+                      :sku,
+                      :nhuCau,
+                      :tonKD,
+                      :tonTT,
+                      :hangDV,
+                      :deXuat,
+                      :mua,
+                      :ngoaiKH
+                  )";
+
             $ctStmt = $this->db->prepare($ctSql);
 
-            foreach ($items as $it) {
-                $qty = (float)($it['soLuongMua'] ?? 0);
-                if ($qty <= 0) continue;
-
+            foreach ($normalizedItems as $item) {
                 $ctStmt->execute([
                     'maDNM'   => $maDNM,
-                    'sku'     => $it['maSKU'],
-                    'nhuCau'  => (float)($it['nhuCauSX'] ?? 0),
-                    'tonKD'   => (float)($it['tonKhaDung'] ?? 0),
-                    'tonTT'   => (float)($it['tonToiThieu'] ?? 0),
-                    'hangDV'  => (float)($it['hangDangVe'] ?? 0),
-                    'deXuat'  => (float)($it['soLuongDeXuat'] ?? $qty),
-                    'mua'     => $qty,
-                    'ngoaiKH' => !empty($it['ngoaiKeHoach']) ? 1 : 0,
+                    'sku'     => $item['maSKU'],
+                    'nhuCau'  => $item['nhuCauSX'],
+                    'tonKD'   => $item['tonKhaDung'],
+                    'tonTT'   => $item['tonToiThieu'],
+                    'hangDV'  => $item['hangDangVe'],
+                    'deXuat'  => $item['soLuongDeXuat'],
+                    'mua'     => $item['soLuongMua'],
+                    'ngoaiKH' => $item['ngoaiKeHoach'],
                 ]);
             }
 
-            // 3. Ghi nhật ký hệ thống
+            // 3. Ghi nhật ký.
             $this->logActivity(
                 $maTaiKhoan,
                 'LAP_DE_NGHI_MUA_NVL',
-                "Lập đề nghị mua NVL {$maDNM} với tổng tiền dự kiến " . number_format($tongTien) . " đ",
+                "Lập đề nghị mua NVL {$maDNM} với tổng tiền dự kiến " . number_format($tongTien) . ' đ',
                 null,
-                ['maDeNghi' => $maDNM, 'formData' => $formData, 'tongTienDuKien' => $tongTien]
+                [
+                    'maDeNghi' => $maDNM,
+                    'maKeHoach' => $maKeHoach,
+                    'soMatHang' => count($normalizedItems),
+                    'tongTienDuKien' => $tongTien,
+                ]
             );
 
             if (!$wasInTransaction) {
@@ -285,11 +496,11 @@ class DeNghiMuaRepository
             }
 
             return $maDNM;
-
         } catch (\Throwable $e) {
             if (!$wasInTransaction && $this->db->inTransaction()) {
                 $this->db->rollBack();
             }
+
             throw $e;
         }
     }
@@ -347,4 +558,3 @@ class DeNghiMuaRepository
         }
     }
 }
-

@@ -64,7 +64,11 @@ class DeNghiMuaController extends Controller
         $approvedPlans = $this->repo->getApprovedPlans();
         $allMaterials = $this->repo->getAllMaterials();
 
-        $selectedPlanId = $this->get('plan_id') ?? $this->post('maKeHoach') ?? '';
+        $selectedPlanId = trim((string)$this->get('plan_id', ''));
+
+        if ($selectedPlanId === '') {
+            $selectedPlanId = trim((string)$this->post('maKeHoach', ''));
+        }
         $planDetail = null;
         $calculatedItems = [];
 
@@ -86,19 +90,25 @@ class DeNghiMuaController extends Controller
             }
 
             $rawItems = $this->post('items', []);
+
             $formData = [
-                'maKeHoach'   => $selectedPlanId,
-                'ngayCanHang' => $this->post('ngayCanHang', date('Y-m-d', strtotime('+7 days'))),
-                'lyDo'        => $this->post('lyDo', ''),
+                'maKeHoach'   => trim((string)$this->post('maKeHoach', '')),
+                'ngayCanHang' => trim((string)$this->post('ngayCanHang', '')),
+                'lyDo'        => trim((string)$this->post('lyDo', '')),
                 'items'       => [],
             ];
 
+
             if (is_array($rawItems)) {
                 foreach ($rawItems as $it) {
-                    $qty = isset($it['soLuongMua']) && $it['soLuongMua'] !== '' ? (float)$it['soLuongMua'] : 0.0;
-                    $price = (float)($it['giaNhap'] ?? 0);
+                    if (!is_array($it)) {
+                        continue;
+                    }
+
+                    $qtyRaw = $it['soLuongMua'] ?? '';
+
                     $formData['items'][] = [
-                        'maSKU'         => $it['maSKU'] ?? '',
+                        'maSKU'         => strtoupper(trim((string)($it['maSKU'] ?? ''))),
                         'tenHang'       => $it['tenHang'] ?? '',
                         'donViTinh'     => $it['donViTinh'] ?? '',
                         'nhuCauSX'      => (float)($it['nhuCauSX'] ?? 0),
@@ -106,11 +116,14 @@ class DeNghiMuaController extends Controller
                         'tonToiThieu'   => (float)($it['tonToiThieu'] ?? 0),
                         'hangDangVe'    => (float)($it['hangDangVe'] ?? 0),
                         'soLuongDeXuat' => (float)($it['soLuongDeXuat'] ?? 0),
-                        'soLuongMua'    => $qty,
-                        'giaNhap'       => $price,
-                        'thanhTien'     => $qty * $price,
+
+                        // Giữ nguyên dữ liệu số để Service kiểm tra.
+                        'soLuongMua'    => $qtyRaw,
+
+                        'giaNhap'       => (float)($it['giaNhap'] ?? 0),
+                        'thanhTien'     => 0,
                         'ngoaiKeHoach'  => !empty($it['ngoaiKeHoach']) ? 1 : 0,
-                        'lyDoRieng'     => $it['lyDoRieng'] ?? '',
+                        'lyDoRieng'     => trim((string)($it['lyDoRieng'] ?? '')),
                     ];
                 }
             }
