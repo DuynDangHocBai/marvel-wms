@@ -93,6 +93,7 @@ class PhanBoController extends Controller
 
         $selectedOrder = $this->get('order_id') ?? $this->post('maLenhSX') ?? '';
         $selectedKho = $this->get('kho_id') ?? $this->post('maKhoNguon') ?? '';
+        $isMultiKho = ($selectedKho === 'AUTO');
         $ghiChu = $this->post('ghiChu', '');
 
         // Danh sách NVL cần cấp của lệnh được chọn
@@ -101,10 +102,19 @@ class PhanBoController extends Controller
 
         // Danh sách lô khả dụng cho các NVL cần cấp trong kho đã chọn
         $availableLotsBySku = [];
-        if (!empty($selectedKho) && !empty($orderNeeds)) {
+        $availableWarehousesBySku = [];
+        if (!empty($orderNeeds)) {
             foreach ($orderNeeds as $nvl) {
-                if ($nvl['soLuongConLai'] > 0) {
-                    $availableLotsBySku[$nvl['maSKU']] = $this->repo->getAvailableLotsForSKU($nvl['maSKU'], $selectedKho);
+                if ((float)$nvl['soLuongConLai'] <= 0) {
+                    continue;
+                }
+                // Chỉ dùng danh sách tất cả kho để giải thích/đề nghị đổi kho.
+                // Khi lưu phiếu, lô vẫn phải thuộc đúng kho nguồn được chọn.
+                $availableWarehousesBySku[$nvl['maSKU']] = $this->repo->getAvailableWarehousesForSKU($nvl['maSKU']);
+                if ($selectedKho !== '') {
+                    $availableLotsBySku[$nvl['maSKU']] = $this->repo->getAvailableLotsForSKU(
+                        $nvl['maSKU'], $isMultiKho ? null : $selectedKho
+                    );
                 }
             }
         }
@@ -157,6 +167,7 @@ class PhanBoController extends Controller
                     'orderNeeds'         => $orderNeeds,
                     'selectedKho'        => $selectedKho,
                     'availableLotsBySku' => $availableLotsBySku,
+                    'availableWarehousesBySku' => $availableWarehousesBySku,
                     'suggestedAlloc'     => $suggested,
                     'ghiChu'             => $ghiChu,
                     'currentStep'        => 3,
@@ -179,6 +190,7 @@ class PhanBoController extends Controller
                         'orderNeeds'         => $orderNeeds,
                         'selectedKho'        => $selectedKho,
                         'availableLotsBySku' => $availableLotsBySku,
+                    'availableWarehousesBySku' => $availableWarehousesBySku,
                         'suggestedAlloc'     => $allocations,
                         'ghiChu'             => $ghiChu,
                         'currentStep'        => 3,
@@ -187,21 +199,31 @@ class PhanBoController extends Controller
                 }
 
                 try {
-                    $code = $this->repo->createAllocation(
-                        $selectedOrder,
-                        $selectedKho,
-                        $allocations,
-                        $currentUser['maNhanVien'] ?? 'NV002',
-                        $ghiChu,
-                        $currentUser['maTaiKhoan'] ?? null
-                    );
+                    $codes = $isMultiKho
+                        ? $this->repo->createAllocationsMultiWarehouse(
+                            $selectedOrder,
+                            $allocations,
+                            $currentUser['maNhanVien'] ?? 'NV002',
+                            $ghiChu,
+                            $currentUser['maTaiKhoan'] ?? null
+                        )
+                        : [$this->repo->createAllocation(
+                            $selectedOrder,
+                            $selectedKho,
+                            $allocations,
+                            $currentUser['maNhanVien'] ?? 'NV002',
+                            $ghiChu,
+                            $currentUser['maTaiKhoan'] ?? null
+                        )];
 
-                    Flash::success(Messages::PB_SUCCESS);
+                    Flash::success('Đã tạo ' . count($codes) . ' phiếu phân bổ theo kho nguồn: ' . implode(', ', $codes) . '.');
                     $this->redirect('?route=phan-bo/index&tab=history');
                     return;
                 } catch (\Throwable $e) {
                     error_log("Không thể lưu thông tin phân bổ: " . $e->getMessage());
-                    Flash::error(Messages::PB_EXC_11_1_SAVE_FAILED);
+                    Flash::error($e instanceof \RuntimeException
+                        ? $e->getMessage()
+                        : Messages::PB_EXC_11_1_SAVE_FAILED);
                 }
             }
         }
@@ -215,6 +237,7 @@ class PhanBoController extends Controller
             'orderNeeds'         => $orderNeeds,
             'selectedKho'        => $selectedKho,
             'availableLotsBySku' => $availableLotsBySku,
+                    'availableWarehousesBySku' => $availableWarehousesBySku,
             'suggestedAlloc'     => [],
             'ghiChu'             => $ghiChu,
             'currentStep'        => $currentStep,

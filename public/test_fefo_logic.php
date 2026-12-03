@@ -1,4 +1,9 @@
 <?php
+// Chỉ chạy qua CLI để không công khai chi tiết BOM/tồn kho cho người không đăng nhập.
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('Kiểm thử chỉ được chạy qua dòng lệnh.');
+}
 /**
  * MARVEL WMS - KỊCH BẢN KIỂM THỬ TỰ ĐỘNG LOGIC BOM & FEFO (BR-06)
  * Đường dẫn truy cập: http://localhost/marvel-wms/public/test_fefo_logic.php

@@ -190,7 +190,10 @@ class PhanBoRepository
                 WHERE lh.maSKU = :maSKU
                   AND lh.trangThaiChatLuong = 'DAT'
                   AND (lh.ngayHetHan IS NULL OR lh.ngayHetHan >= CURDATE())
-                  AND (tk.soLuongThucTe - tk.soLuongGiuCho) > 0";
+                  AND (tk.soLuongThucTe - tk.soLuongGiuCho) > 0
+                  AND lh.trangThai = 'HOAT_DONG'
+                  AND vt.trangThai = 'HOAT_DONG'
+                  AND k.trangThai = 'HOAT_DONG'";
 
         $params = ['maSKU' => $maSKU];
 
@@ -208,14 +211,49 @@ class PhanBoRepository
     }
 
     /**
+     * Tổng hợp tồn khả dụng của một SKU theo từng kho, để giải thích vì sao
+     * không xuất hiện lô ở kho nguồn đang chọn.
+     * Chỉ đọc, không tự gộp nhiều kho vào cùng một phiếu phân bổ.
+     */
+    public function getAvailableWarehousesForSKU(string $maSKU): array
+    {
+        $sql = "SELECT vt.maKho, k.tenKho,
+                       COUNT(DISTINCT tk.maLo) AS soLo,
+                       SUM(tk.soLuongThucTe - tk.soLuongGiuCho) AS tonKhaDung
+                FROM ton_kho tk
+                JOIN lo_hang lh ON tk.maLo = lh.maLo
+                JOIN vi_tri_luu_kho vt ON tk.maViTri = vt.maViTri
+                JOIN kho k ON vt.maKho = k.maKho
+                WHERE lh.maSKU = :maSKU
+                  AND lh.trangThaiChatLuong = 'DAT'
+                  AND lh.trangThai = 'HOAT_DONG'
+                  AND (lh.ngayHetHan IS NULL OR lh.ngayHetHan >= CURDATE())
+                  AND tk.soLuongThucTe > tk.soLuongGiuCho
+                  AND vt.trangThai = 'HOAT_DONG'
+                  AND k.trangThai = 'HOAT_DONG'
+                GROUP BY vt.maKho, k.tenKho
+                ORDER BY tonKhaDung DESC, vt.maKho ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['maSKU' => $maSKU]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
      * Lấy 1 dòng trong ton_kho (có hỗ trợ FOR UPDATE để chống race condition)
      */
     public function getTonKhoRow(string $maLo, string $maViTri, bool $forUpdate = false): ?array
     {
-        $sql = "SELECT id, maLo, maViTri, soLuongThucTe, soLuongGiuCho,
-                       (soLuongThucTe - soLuongGiuCho) AS tonKhaDungLo
-                FROM ton_kho
-                WHERE maLo = :maLo AND maViTri = :maViTri
+        $sql = "SELECT tk.id, tk.maLo, tk.maViTri, tk.soLuongThucTe, tk.soLuongGiuCho,
+                       (tk.soLuongThucTe - tk.soLuongGiuCho) AS tonKhaDungLo,
+                       lh.maSKU, lh.trangThaiChatLuong, lh.trangThai AS trangThaiLo,
+                       lh.ngayHetHan, vt.maKho, vt.trangThai AS trangThaiViTri,
+                       k.trangThai AS trangThaiKho
+                FROM ton_kho tk
+                JOIN lo_hang lh ON tk.maLo = lh.maLo
+                JOIN vi_tri_luu_kho vt ON tk.maViTri = vt.maViTri
+                JOIN kho k ON vt.maKho = k.maKho
+                WHERE tk.maLo = :maLo AND tk.maViTri = :maViTri
                 LIMIT 1";
 
         if ($forUpdate) {
@@ -308,6 +346,69 @@ class PhanBoRepository
     }
 
     /**
+     * Một lần phân bổ nhiều kho: vẫn tạo MỖI KHO MỘT PHIẾU riêng,
+     * giữ nguyên FK maKhoNguon và thực hiện tất cả trong một transaction.
+     * Khi một kho thất bại, mọi giữ chỗ và phiếu trước đó được rollback.
+     *
+     * @return string[] Danh sách mã phiếu đã tạo theo từng kho
+     */
+    public function createAllocationsMultiWarehouse(
+        string $maLenhSX,
+        array $allocations,
+        string $maNhanVien,
+        string $ghiChu = '',
+        ?string $maTaiKhoan = null
+    ): array {
+        if ($this->db->inTransaction()) {
+            throw new \RuntimeException('Không thể bắt đầu phiên phân bổ nhiều kho trong transaction khác.');
+        }
+        $this->db->beginTransaction();
+        try {
+            // Khóa lệnh sản xuất ngăn hai thao tác phân bổ đồng thời vượt nhu cầu.
+            $order = $this->getOrderHeader($maLenhSX, true);
+            if (!$order || !in_array($order['trangThai'], ['DA_PHAT', 'DANG_PHAN_BO'], true)) {
+                throw new \RuntimeException('Lệnh sản xuất không tồn tại hoặc không còn cho phép phân bổ.');
+            }
+
+            $grouped = [];
+            foreach ($allocations as $item) {
+                $qty = (float)($item['soLuongPhanBo'] ?? 0);
+                if ($qty <= 0 || !is_finite($qty)) {
+                    continue;
+                }
+                $lot = (string)($item['maLo'] ?? '');
+                $position = (string)($item['maViTri'] ?? '');
+                $inventory = $this->getTonKhoRow($lot, $position, true);
+                if (!$inventory) {
+                    throw new \RuntimeException("Không tìm thấy tồn của lô {$lot} tại {$position}.");
+                }
+                if ($inventory['maSKU'] !== (string)($item['maSKU'] ?? '')) {
+                    throw new \RuntimeException("Sai SKU của lô {$lot}.");
+                }
+                $warehouse = $inventory['maKho'];
+                $grouped[$warehouse][] = $item;
+            }
+            if (!$grouped) {
+                throw new \RuntimeException('Chưa có số lượng dương để tạo phiếu phân bổ.');
+            }
+            ksort($grouped, SORT_STRING);
+            $codes = [];
+            foreach ($grouped as $warehouse => $items) {
+                $codes[] = $this->createAllocation(
+                    $maLenhSX, $warehouse, $items, $maNhanVien, $ghiChu, $maTaiKhoan
+                );
+            }
+            $this->db->commit();
+            return $codes;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
      * Tạo phiếu phân bổ và cập nhật giữ chỗ kho trong 1 transaction an toàn
      */
     public function createAllocation(
@@ -324,6 +425,11 @@ class PhanBoRepository
         }
 
         try {
+            // Cùng cơ chế khóa cho cả phân bổ một kho và nhiều kho.
+            $order = $this->getOrderHeader($maLenhSX, true);
+            if (!$order || !in_array($order['trangThai'], ['DA_PHAT', 'DANG_PHAN_BO'], true)) {
+                throw new \RuntimeException('Lệnh sản xuất không ở trạng thái cho phép phân bổ.');
+            }
             $maPhanBo = $this->generateMaPhanBo();
 
             // 1. Tạo phiếu phân bổ
@@ -382,6 +488,18 @@ class PhanBoRepository
                 $tkRow = $this->getTonKhoRow($maLo, $maViTri, true);
                 if (!$tkRow) {
                     throw new \RuntimeException("Không tìm thấy dòng tồn kho cho lô {$maLo}, vị trí {$maViTri}.");
+                }
+
+                // Chặn dùng lô của kho khác, sai SKU hoặc không còn đủ điều kiện FEFO.
+                if ($tkRow['maKho'] !== $maKhoNguon || $tkRow['maSKU'] !== $maSKU) {
+                    throw new \RuntimeException("Lô {$maLo} không thuộc SKU {$maSKU} / kho nguồn {$maKhoNguon}.");
+                }
+                if ($tkRow['trangThaiChatLuong'] !== 'DAT'
+                    || $tkRow['trangThaiLo'] !== 'HOAT_DONG'
+                    || $tkRow['trangThaiViTri'] !== 'HOAT_DONG'
+                    || $tkRow['trangThaiKho'] !== 'HOAT_DONG'
+                    || ($tkRow['ngayHetHan'] !== null && $tkRow['ngayHetHan'] < date('Y-m-d'))) {
+                    throw new \RuntimeException("Lô {$maLo} không đủ điều kiện phân bổ (QC/trạng thái/hạn dùng).");
                 }
 
                 $available = (float)$tkRow['tonKhaDungLo'];

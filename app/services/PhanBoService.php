@@ -34,7 +34,7 @@ class PhanBoService
             }
         }
 
-        if (empty($maKhoNguon)) {
+        if ($maKhoNguon === '') {
             $errors[] = 'Vui lòng chọn kho nguồn xuất nguyên vật liệu.';
         }
 
@@ -45,6 +45,7 @@ class PhanBoService
 
         $validCount = 0;
         $skuAllocTotals = [];
+        $rowAllocTotals = [];
 
         foreach ($allocations as $idx => $item) {
             $maLo = $item['maLo'] ?? '';
@@ -60,6 +61,10 @@ class PhanBoService
             if ($qty == 0) {
                 continue;
             }
+            if (!is_finite($qty) || $qty > 999999999999.999 || abs(round($qty, 3) - $qty) > 0.0000001) {
+                $errors[] = 'Số lượng phân bổ phải là số hợp lệ và có tối đa 3 chữ số thập phân.';
+                continue;
+            }
 
             $validCount++;
 
@@ -70,9 +75,27 @@ class PhanBoService
                 continue;
             }
 
+            if ($maKhoNguon !== 'AUTO' && $tk['maKho'] !== $maKhoNguon) {
+                $errors[] = "Lô {$maLo} ở kho {$tk['maKho']}, không phải kho nguồn {$maKhoNguon}.";
+                continue;
+            }
+            if ($tk['maSKU'] !== $maSKU) {
+                $errors[] = "SKU {$maSKU} không trùng SKU thực tế của lô {$maLo}.";
+                continue;
+            }
+            if ($tk['trangThaiChatLuong'] !== 'DAT'
+                || $tk['trangThaiLo'] !== 'HOAT_DONG'
+                || $tk['trangThaiViTri'] !== 'HOAT_DONG'
+                || $tk['trangThaiKho'] !== 'HOAT_DONG'
+                || ($tk['ngayHetHan'] !== null && $tk['ngayHetHan'] < date('Y-m-d'))) {
+                $errors[] = "Lô {$maLo} không đủ điều kiện FEFO (QC, trạng thái hoặc hạn dùng).";
+                continue;
+            }
+            $rowKey = $maLo . '|' . $maViTri;
+            $rowAllocTotals[$rowKey] = ($rowAllocTotals[$rowKey] ?? 0.0) + $qty;
             $available = (float)$tk['tonKhaDungLo'];
-            if ($qty > $available) {
-                $errors[] = "Số lượng phân bổ vượt quá số lượng tồn khả dụng.";
+            if ($rowAllocTotals[$rowKey] > $available + 0.000001) {
+                $errors[] = "Tổng phân bổ cho lô {$maLo} tại {$maViTri} vượt tồn khả dụng.";
             }
 
             if (!isset($skuAllocTotals[$maSKU])) {
@@ -123,7 +146,7 @@ class PhanBoService
             }
 
             // Lấy danh sách lô khả dụng (đã được repo sắp xếp FEFO ASC)
-            $lots = $this->repo->getAvailableLotsForSKU($nvl['maSKU'], $maKhoNguon);
+            $lots = $this->repo->getAvailableLotsForSKU($nvl['maSKU'], $maKhoNguon === 'AUTO' ? null : $maKhoNguon);
 
             foreach ($lots as $lot) {
                 $lotAvailable = (float)$lot['tonKhaDungLo'];
@@ -136,6 +159,7 @@ class PhanBoService
                     $suggestions[] = [
                         'maLo'          => $lot['maLo'],
                         'maViTri'       => $lot['maViTri'],
+                        'maKho'         => $lot['maKho'],
                         'maSKU'         => $nvl['maSKU'],
                         'tenHang'       => $nvl['tenHang'],
                         'donViTinh'     => $nvl['donViTinh'],

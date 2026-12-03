@@ -8,6 +8,7 @@
  * @var array $orderNeeds Danh sách NVL cần cấp của lệnh
  * @var string $selectedKho Mã kho đang chọn
  * @var array $availableLotsBySku Các lô khả dụng theo SKU trong kho
+ * @var array $availableWarehousesBySku Tổng hợp các kho còn tồn khả dụng theo SKU
  * @var array $suggestedAlloc Danh sách gợi ý phân bổ
  * @var string $ghiChu Ghi chú
  * @var int $currentStep Bước hiện tại (1..4)
@@ -161,7 +162,21 @@ if (!empty($suggestedAlloc)) {
                 <span class="fw-bold text-primary small"><i class="bi bi-building me-1"></i> BƯỚC 2: CHỌN KHO NGUỒN XUẤT NGUYÊN VẬT LIỆU</span>
             </div>
             <div class="card-body p-3">
-                <p class="text-muted small mb-3">Nhấp chuột vào một kho bên dưới để chọn làm nguồn xuất:</p>
+                <p class="text-muted small mb-3">Chọn <strong>tự động nhiều kho</strong> để phân bổ đủ nguyên liệu cho một lệnh, hoặc chọn một kho để phân bổ từng phần:</p>
+
+                <div class="card mb-3 border-primary shadow-sm" style="cursor:pointer" onclick="onKhoSelectChange('AUTO')">
+                    <div class="card-body p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <strong class="text-primary"><i class="bi bi-magic me-1"></i> Tự động chọn nhiều kho theo từng nguyên liệu (khuyên dùng)</strong>
+                            <div class="small text-muted mt-1">Ví dụ: bột/đường lấy K001, bơ/trứng lấy K002, bao bì lấy K004.</div>
+                            <div class="small text-muted">Hệ thống tạo <b>mỗi kho một phiếu phân bổ</b>, giữ chỗ đồng bộ trong một lần lưu.</div>
+                        </div>
+                        <span class="badge <?= $selectedKho === 'AUTO' ? 'bg-success' : 'bg-primary' ?> px-3 py-2">
+                            <?= $selectedKho === 'AUTO' ? 'ĐÃ CHỌN NHIỀU KHO' : 'Chọn tự động →' ?>
+                        </span>
+                    </div>
+                </div>
+                <div class="alert alert-secondary py-2 small">Hoặc chọn một kho cụ thể bên dưới nếu bạn chỉ muốn phân bổ một phần của lệnh.</div>
 
                 <div class="row g-3 mb-4">
                     <?php foreach ($warehouses as $wh): ?>
@@ -223,6 +238,12 @@ if (!empty($suggestedAlloc)) {
                     <strong>Nguyên tắc FEFO:</strong> Hệ thống tự động ưu tiên các lô có hạn dùng sớm nhất. Hàng cách ly hoặc hết hạn tự động bị loại bỏ khỏi danh sách phân bổ.
                 </div>
 
+                <?php if ($selectedKho === 'AUTO'): ?>
+                    <div class="alert alert-info py-2 small">
+                        <i class="bi bi-diagram-3 me-1"></i> <strong>Chế độ nhiều kho:</strong>
+                        Mỗi dòng ghi rõ kho chứa. Khi lưu sẽ tạo phiếu riêng cho từng kho, không cộng dồn các kho vào một chứng từ.
+                    </div>
+                <?php endif; ?>
                 <?php 
                     $rowIdx = 0;
                     $hasAnyLot = false;
@@ -253,6 +274,7 @@ if (!empty($suggestedAlloc)) {
                                         <thead class="table-light text-secondary">
                                             <tr>
                                                 <th style="width: 140px;">Mã Lô</th>
+                                                <?php if ($selectedKho === 'AUTO'): ?><th>Kho nguồn</th><?php endif; ?>
                                                 <th>Vị trí lưu kho</th>
                                                 <th>Hạn sử dụng</th>
                                                 <th class="text-end">Tồn thực tế</th>
@@ -264,8 +286,31 @@ if (!empty($suggestedAlloc)) {
                                         <tbody>
                                             <?php if (empty($lots)): ?>
                                                 <tr>
-                                                    <td colspan="7" class="text-center text-muted py-3">
-                                                        <i class="bi bi-exclamation-circle text-warning me-1"></i> Không có lô hàng khả dụng nào trong kho này.
+                                                    <td colspan="<?= $selectedKho === 'AUTO' ? 8 : 7 ?>" class="text-center text-muted py-3">
+                                                        <i class="bi bi-exclamation-circle text-warning me-1"></i>
+                                                        <?= $selectedKho === 'AUTO' ? 'Không có lô khả dụng ở bất kỳ kho đang hoạt động nào.' : 'Không có lô hàng khả dụng tại kho ' . htmlspecialchars($selectedKho) . '.' ?>
+                                                        <?php
+                                                            $otherWarehouses = array_values(array_filter(
+                                                                $availableWarehousesBySku[$sku] ?? [],
+                                                                static fn($wh) => $selectedKho !== 'AUTO' && $wh['maKho'] !== $selectedKho
+                                                            ));
+                                                        ?>
+                                                        <?php if ($otherWarehouses): ?>
+                                                            <div class="mt-2 small text-start d-inline-block">
+                                                                <strong>Kho khác hiện có lô đủ điều kiện:</strong>
+                                                                <?php foreach ($otherWarehouses as $wh): ?>
+                                                                    <a class="badge bg-info text-dark text-decoration-none me-1"
+                                                                       title="Chuyển kho nguồn để xem lô FEFO (chưa tạo phiếu)"
+                                                                       href="?route=phan-bo/create&amp;order_id=<?= urlencode($selectedOrder) ?>&amp;kho_id=<?= urlencode($wh['maKho']) ?>">
+                                                                        <?= htmlspecialchars($wh['maKho']) ?> – <?= htmlspecialchars($wh['tenKho']) ?>:
+                                                                        <?= formatSo($wh['tonKhaDung']) ?>
+                                                                    </a>
+                                                                <?php endforeach; ?>
+                                                            </div>
+                                                            <div class="small text-muted mt-1">Một phiếu chỉ dùng một kho nguồn; chọn kho khác rồi lập phiếu riêng nếu cần.</div>
+                                                        <?php else: ?>
+                                                            <div class="small text-muted mt-1">Không thấy lô đủ điều kiện trong các kho đang hoạt động. Kiểm tra tồn kho, QA/QC, hạn sử dụng và giữ chỗ.</div>
+                                                        <?php endif; ?>
                                                     </td>
                                                 </tr>
                                             <?php else: ?>
@@ -286,6 +331,10 @@ if (!empty($suggestedAlloc)) {
                                                                 </span>
                                                             <?php endif; ?>
                                                         </td>
+                                                        <?php if ($selectedKho === 'AUTO'): ?>
+                                                            <td><span class="badge bg-primary"><?= htmlspecialchars($lot['maKho']) ?></span>
+                                                                <small class="d-block text-muted"><?= htmlspecialchars($lot['tenKho']) ?></small></td>
+                                                        <?php endif; ?>
                                                         <td>
                                                             <span><?= htmlspecialchars($lot['tenViTri']) ?></span>
                                                         </td>
@@ -310,7 +359,7 @@ if (!empty($suggestedAlloc)) {
                                                                    style="width: 110px;"
                                                                    min="0" 
                                                                    max="<?= $lot['tonKhaDungLo'] ?>" 
-                                                                   step="0.01" 
+                                                                   step="0.001" 
                                                                    value="<?= htmlspecialchars((string)$val) ?>" 
                                                                    placeholder="0"
                                                                    data-available="<?= $lot['tonKhaDungLo'] ?>"
@@ -354,7 +403,7 @@ if (!empty($suggestedAlloc)) {
                     <div class="d-flex flex-wrap align-items-center justify-content-around text-center py-2">
                         <div class="p-2">
                             <div class="badge bg-primary p-2 mb-1"><i class="bi bi-building fs-5 d-block"></i> KHO NGUỒN XUẤT</div>
-                            <div class="fw-bold text-dark"><?= htmlspecialchars($selectedKho) ?></div>
+                            <div class="fw-bold text-dark"><?= $selectedKho === 'AUTO' ? 'NHIỀU KHO (theo từng lô)' : htmlspecialchars($selectedKho) ?></div>
                         </div>
                         <div class="text-muted"><i class="bi bi-arrow-right fs-4"></i></div>
                         <div class="p-2">
@@ -372,7 +421,9 @@ if (!empty($suggestedAlloc)) {
                 <div class="alert alert-warning py-2 small mb-4">
                     <h6 class="fw-bold mb-1"><i class="bi bi-shield-check me-1"></i> Chuyển đổi cơ chế giữ chỗ:</h6>
                     <p class="mb-0">
-                        Khi lưu phiếu phân bổ, hệ thống sẽ chuyển số lượng giữ chỗ cấp lệnh thành giữ chỗ theo từng lô/vị trí cụ thể trong bảng <code>ton_kho</code>, đảm bảo không có tranh chấp tồn kho.
+                        Khi lưu, hệ thống giữ chỗ theo từng lô/vị trí trong bảng <code>ton_kho</code>.
+                        Ở chế độ nhiều kho, mỗi kho sẽ có <strong>một phiếu phân bổ riêng</strong>;
+                        mọi phiếu được lưu trong cùng giao dịch, lỗi ở một kho sẽ hủy toàn bộ lần lưu.
                     </p>
                 </div>
 

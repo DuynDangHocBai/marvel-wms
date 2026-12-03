@@ -5,9 +5,7 @@ namespace App\Services;
 use App\Config\Messages;
 use App\Repositories\DieuPhoiRepository;
 
-/**
- * Service: Xử lý nghiệp vụ kiểm tra điều kiện và gợi ý vị trí điều phối nhập kho (Prompt 6 - QLK, NVK)
- */
+/** Kiểm tra và gợi ý vị trí nhập kho theo quy hoạch kệ, ô và FEFO. */
 class DieuPhoiService
 {
     private DieuPhoiRepository $repo;
@@ -17,240 +15,153 @@ class DieuPhoiService
         $this->repo = $repo;
     }
 
-    /**
-     * Đánh giá tính khả thi khi điều phối phiếu nhập kho:
-     * - Kiểm tra trạng thái phiếu nhập (CHO_DIEU_PHOI)
-     * - Kiểm tra chất lượng lô hàng (DAT, không CACH_LY / CHO_KIEM) (BR-03, BR-09)
-     * - Kiểm tra hạn sử dụng của lô hàng (chưa hết hạn)
-     * - Kiểm tra trạng thái kho tiếp nhận (HOAT_DONG, không BAO_TRI)
-     * - Kiểm tra sức chứa khả dụng của kho tiếp nhận
-     */
     public function evaluateInboundRequest(string $maPhieuNhap, ?string $targetKho = null): array
     {
         $errors = [];
-
-        if (empty(trim($maPhieuNhap))) {
-            return [
-                'valid'  => false,
-                'errors' => [Messages::DP_ALT_3_1_EMPTY_REQ],
-            ];
+        if (trim($maPhieuNhap) === '') {
+            return ['valid' => false, 'errors' => [Messages::DP_ALT_3_1_EMPTY_REQ]];
         }
-
         $req = $this->repo->getInboundRequest($maPhieuNhap);
-
-        if (!$req) {
-            return [
-                'valid'  => false,
-                'errors' => [Messages::DP_EXC_4_1_LOAD_FAILED],
-            ];
-        }
-
-        if ($req['trangThai'] !== 'CHO_DIEU_PHOI') {
+        if (!$req)
+            return ['valid' => false, 'errors' => [Messages::DP_EXC_4_1_LOAD_FAILED]];
+        if ($req['trangThai'] !== 'CHO_DIEU_PHOI')
             $errors[] = Messages::DP_EXC_16_2_ALREADY_DISPATCHED;
+        if ($targetKho !== null && $targetKho !== $req['maKho']) {
+            $errors[] = 'Kho tiếp nhận phải khớp kho trên phiếu nguồn; nếu cần đổi kho phải điều chỉnh chứng từ trước.';
         }
 
         $khoId = $targetKho ?: $req['maKho'];
         $wh = $this->repo->getWarehouse($khoId);
-
-        if (!$wh || $wh['trangThai'] !== 'HOAT_DONG') {
+        if (!$wh || $wh['trangThai'] !== 'HOAT_DONG')
             $errors[] = Messages::DP_ALT_5_1_NO_WH;
-        }
 
-        // Kiểm tra từng dòng hàng hóa và số lô
         $items = $req['items'] ?? [];
         $tongSoLuong = 0.0;
         $tongTheTich = 0.0;
-
-        foreach ($items as $it) {
-            $tongSoLuong += (float)$it['soLuong'];
-            $theTich = (float)($it['tongTheTich'] > 0 ? $it['tongTheTich'] : $it['soLuong']);
-            $tongTheTich += $theTich;
-
-            // Kiểm tra trạng thái kiểm định QA/QC
-            $qcStatus = $it['trangThaiChatLuong'] ?? '';
-            $lotStatus = $it['trangThaiLo'] ?? '';
-            if ($qcStatus !== 'DAT' || $lotStatus === 'TAM_KHOA') {
-                $errors[] = sprintf(Messages::DP_QC_REJECTED, $it['maLo']);
-            }
-
-            // Kiểm tra hạn sử dụng (giả định ngày mốc mô phỏng 2026-10-28 hoặc CURDATE)
-            if (!empty($it['ngayHetHan'])) {
-                $expDate = strtotime($it['ngayHetHan']);
-                $currDate = strtotime(date('Y-m-d'));
-                if ($expDate < $currDate) {
-                    $errors[] = "Lô hàng {$it['maLo']} đã hết hạn sử dụng (Ngày hết hạn: " . date('d/m/Y', $expDate) . ").";
-                }
-            }
-        }
-
-        // Kiểm tra sức chứa của kho tiếp nhận (Alt 9.1)
-        if ($wh && $wh['trangThai'] === 'HOAT_DONG') {
-            $availableCapacity = (float)$wh['sucChuaKhaDung'];
-            if ($tongTheTich > $availableCapacity) {
-                $errors[] = Messages::DP_ALT_9_1_CAPACITY;
+        if (!$items)
+            $errors[] = 'Phiếu nhập chưa có dòng hàng nào.';
+        foreach ($items as $item) {
+            $tongSoLuong += (float) $item['soLuong'];
+            $unit = (float) ($item['theTichDonVi'] ?? 0);
+            $volume = (float) ($item['tongTheTich'] ?? 0);
+            if ($unit <= 0 || $volume <= 0) {
+                $errors[] = "SKU {$item['maSKU']}: thiếu dữ liệu thể tích, không được suy ra 1 đơn vị = 1 m³.";
             } else {
-                // Kiểm tra các vị trí khả dụng trong kho cho từng mặt hàng (Alt 10.1 & 12.1)
-                foreach ($items as $it) {
-                    $availPositions = $this->repo->getAvailablePositionsForWarehouse($khoId, $it['loaiHang'] ?? null);
-                    if (empty($availPositions)) {
-                        $errors[] = Messages::DP_ALT_10_1_NO_BIN;
-                        break;
-                    }
-                    $totalPosCap = array_sum(array_column($availPositions, 'sucChuaKhaDung'));
-                    if ($totalPosCap < (float)$it['soLuong']) {
-                        $errors[] = Messages::DP_ALT_9_1_CAPACITY;
-                        break;
-                    }
-                }
+                $tongTheTich += $volume;
+            }
+            if (
+                ($item['maSKU'] ?? '') === '' || ($item['maLo'] ?? '') === ''
+                || (float) ($item['soLuong'] ?? 0) <= 0
+            ) {
+                $errors[] = 'Phiếu có dòng thiếu SKU/lô hoặc số lượng hợp lệ.';
+            }
+            if (
+                ($item['trangThaiChatLuong'] ?? '') !== 'DAT'
+                || ($item['trangThaiLo'] ?? '') !== 'HOAT_DONG'
+            ) {
+                $errors[] = "Lô {$item['maLo']} chưa đạt QC hoặc đang bị khóa/cách ly.";
+            }
+            if (!empty($item['ngayHetHan']) && $item['ngayHetHan'] < date('Y-m-d')) {
+                $errors[] = "Lô {$item['maLo']} hết hạn ({$item['ngayHetHan']}); không được nhập vùng kho hoạt động.";
+            }
+            if ($wh && !SlottingPolicy::warehouseMatches($wh, $item)) {
+                $errors[] = "SKU {$item['maSKU']} ({$item['loaiHang']}) không phù hợp loại kho {$wh['loaiKho']} ({$khoId}).";
             }
         }
-
+        if ($wh && (float) $wh['sucChuaKhaDung'] + 0.000001 < $tongTheTich) {
+            $errors[] = Messages::DP_ALT_9_1_CAPACITY;
+        }
+        // Không kết luận đủ chỗ chỉ dựa vào tổng sức chứa: ô/kệ phải đúng SKU/lô.
+        if (!$errors) {
+            $positions = $this->repo->getAvailablePositionsForWarehouse($khoId);
+            $expiry = [];
+            foreach ($items as $item) {
+                $expiry[$item['maSKU']] = $this->repo->getOldestStockExpiry($khoId, $item['maSKU']);
+            }
+            $plan = SlottingPolicy::buildPlan($items, $positions, $expiry);
+            if (!$plan['valid'])
+                $errors = array_merge($errors, $plan['errors']);
+        }
         return [
-            'valid'       => empty($errors),
-            'errors'      => $errors,
-            'request'     => $req,
-            'warehouse'   => $wh,
+            'valid' => empty($errors),
+            'errors' => array_values(array_unique($errors)),
+            'request' => $req,
+            'warehouse' => $wh,
             'tongSoLuong' => $tongSoLuong,
             'tongTheTich' => $tongTheTich,
         ];
     }
 
-    /**
-     * Thuật toán gợi ý vị trí lưu kho tự động:
-     * - Tìm các vị trí trong kho có cùng loại hàng lưu trữ và trạng thái HOAT_DONG
-     * - Sắp xếp theo sức chứa khả dụng giảm dần
-     * - Tự động chia nhỏ số lượng vào các vị trí nếu 1 vị trí không đủ sức chứa
-     */
     public function suggestPositions(string $maPhieuNhap, ?string $targetKho = null): array
     {
         $eval = $this->evaluateInboundRequest($maPhieuNhap, $targetKho);
-        if (!$eval['valid']) {
-            return [
-                'valid'     => false,
-                'errors'    => $eval['errors'],
-                'positions' => [],
-            ];
-        }
-
+        if (!$eval['valid'])
+            return ['valid' => false, 'errors' => $eval['errors'], 'positions' => []];
         $req = $eval['request'];
         $khoId = $targetKho ?: $req['maKho'];
-        $items = $req['items'] ?? [];
-
-        $suggestedPositions = [];
-
-        foreach ($items as $item) {
-            $sku = $item['maSKU'];
-            $loaiHang = $item['loaiHang'] ?? null;
-            $neededQty = (float)$item['soLuong'];
-
-            // Lấy danh sách vị trí khả dụng
-            $availPositions = $this->repo->getAvailablePositionsForWarehouse($khoId, $loaiHang);
-
-            if (empty($availPositions)) {
-                return [
-                    'valid'     => false,
-                    'errors'    => [Messages::DP_ALT_10_1_NO_BIN],
-                    'positions' => [],
-                ];
-            }
-
-            $remainingToAllocate = $neededQty;
-
-            foreach ($availPositions as $pos) {
-                if ($remainingToAllocate <= 0) break;
-
-                $cap = (float)$pos['sucChuaKhaDung'];
-                if ($cap <= 0) continue;
-
-                $allocQty = min($remainingToAllocate, $cap);
-
-                $suggestedPositions[] = [
-                    'maLo'            => $item['maLo'],
-                    'maSKU'           => $sku,
-                    'tenHang'         => $item['tenHang'],
-                    'donViTinh'       => $item['donViTinh'],
-                    'maViTri'         => $pos['maViTri'],
-                    'maKe'            => $pos['maKe'],
-                    'tang'            => $pos['tang'],
-                    'oChua'           => $pos['oChua'],
-                    'sucChuaKhaDung'  => $cap,
-                    'soLuongDieuPhoi' => $allocQty,
-                ];
-
-                $remainingToAllocate -= $allocQty;
-            }
-
-            if ($remainingToAllocate > 0) {
-                return [
-                    'valid'     => false,
-                    'errors'    => [Messages::DP_ALT_12_1_BIN_UNSUITABLE],
-                    'positions' => [],
-                ];
-            }
+        $expiry = [];
+        foreach ($req['items'] as $item) {
+            $expiry[$item['maSKU']] = $this->repo->getOldestStockExpiry($khoId, $item['maSKU']);
         }
-
-        return [
-            'valid'     => true,
-            'errors'    => [],
-            'positions' => $suggestedPositions,
-        ];
+        return SlottingPolicy::buildPlan($req['items'], $this->repo->getAvailablePositionsForWarehouse($khoId), $expiry);
     }
 
-    /**
-     * Validate kế hoạch điều phối trước khi lưu
-     */
+    /** Bảo vệ dữ liệu dù người dùng sửa hidden input hoặc gửi POST trực tiếp. */
     public function validateDispatchPlan(string $maPhieuNhap, string $targetKho, array $allocLines, string $maNhanVienThucHien): array
     {
         $eval = $this->evaluateInboundRequest($maPhieuNhap, $targetKho);
-        if (!$eval['valid']) {
+        if (!$eval['valid'])
             return $eval;
-        }
-
         $errors = [];
-
-        if (empty($maNhanVienThucHien)) {
-            $errors[] = 'Vui lòng chọn nhân viên kho (NVK) phụ trách thực hiện lệnh điều phối.';
+        if (trim($maNhanVienThucHien) === '')
+            $errors[] = 'Chưa chọn nhân viên kho thực hiện.';
+        if (!$allocLines)
+            return ['valid' => false, 'errors' => ['Chưa phân bổ ô/kệ nào.']];
+        $expected = [];
+        foreach ($eval['request']['items'] as $item) {
+            $key = $item['maLo'] . '::' . $item['maSKU'];
+            $expected[$key] = ($expected[$key] ?? 0) + (float) $item['soLuong'];
         }
-
-        if (empty($allocLines)) {
-            $errors[] = 'Chưa chọn vị trí và số lượng điều phối nào.';
-            return ['valid' => false, 'errors' => $errors];
+        $actual = [];
+        $byPosition = []; // dung lượng m³ đã cấp cho mỗi ô
+        $binLot = [];
+        $available = array_column($this->repo->getAvailablePositionsForWarehouse($targetKho), null, 'maViTri');
+        $itemMap = [];
+        foreach ($eval['request']['items'] as $item) {
+            $itemMap[$item['maLo'] . '::' . $item['maSKU']] = $item;
         }
-
-        $req = $eval['request'];
-        $items = $req['items'] ?? [];
-        $expectedTotalQty = (float)$req['tongSoLuong'];
-
-        $actualTotalQty = 0.0;
         foreach ($allocLines as $line) {
-            $qty = (float)($line['soLuongDieuPhoi'] ?? 0);
-            if ($qty <= 0) {
-                $errors[] = "Số lượng điều phối tại vị trí {$line['maViTri']} phải lớn hơn 0.";
+            $sku = (string) ($line['maSKU'] ?? '');
+            $lot = (string) ($line['maLo'] ?? '');
+            $bin = (string) ($line['maViTri'] ?? '');
+            $qty = (float) ($line['soLuongDieuPhoi'] ?? 0);
+            $key = $lot . '::' . $sku;
+            if (!isset($expected[$key]) || !isset($available[$bin]) || !is_finite($qty) || $qty <= 0
+                || abs($qty - round($qty, 3)) > 0.0000001) {
+                $errors[] = 'Có dòng phân bổ không hợp lệ hoặc không thuộc phiếu nhập.';
                 continue;
             }
-            $actualTotalQty += $qty;
+            if (!SlottingPolicy::binMatches($available[$bin], $itemMap[$key])) {
+                $errors[] = "Ô {$bin} không phù hợp SKU {$sku} / lô {$lot} hoặc sai công dụng kệ.";
+                continue;
+            }
+            if (isset($binLot[$bin]) && $binLot[$bin] !== $key) {
+                $errors[] = "Ô {$bin} bị phân bổ cho hai SKU/lô khác nhau.";
+            }
+            $binLot[$bin] = $key;
+            $actual[$key] = ($actual[$key] ?? 0) + $qty;
+            $byPosition[$bin] = ($byPosition[$bin] ?? 0) + $qty * (float) $itemMap[$key]['theTichDonVi'];
         }
-
-        if (abs($actualTotalQty - $expectedTotalQty) > 0.001) {
-            $errors[] = "Tổng số lượng điều phối ({$actualTotalQty}) không khớp với tổng số lượng phiếu nhập ({$expectedTotalQty}).";
-        }
-
-        // Kiểm tra tính phù hợp của các vị trí lưu trữ được chọn (Alt 12.1)
-        $availPositions = $this->repo->getAvailablePositionsForWarehouse($targetKho);
-        $availMap = array_column($availPositions, null, 'maViTri');
-
-        foreach ($allocLines as $line) {
-            $vtId = $line['maViTri'] ?? '';
-            $qty = (float)($line['soLuongDieuPhoi'] ?? 0);
-            if (!isset($availMap[$vtId]) || $qty > (float)$availMap[$vtId]['sucChuaKhaDung']) {
-                $errors[] = Messages::DP_ALT_12_1_BIN_UNSUITABLE;
-                break;
+        foreach ($expected as $key => $qty) {
+            if (abs(($actual[$key] ?? 0) - $qty) > 0.001) {
+                $errors[] = "Số lượng phân bổ của {$key} không khớp phiếu nhập (cần {$qty}).";
             }
         }
-
-        return [
-            'valid'  => empty($errors),
-            'errors' => $errors,
-        ];
+        foreach ($byPosition as $bin => $qty) {
+            if ($qty > (float) $available[$bin]['sucChuaKhaDung'] + 0.000001) {
+                $errors[] = "Ô {$bin} vượt sức chứa khả dụng.";
+            }
+        }
+        return ['valid' => empty($errors), 'errors' => array_values(array_unique($errors))];
     }
 }

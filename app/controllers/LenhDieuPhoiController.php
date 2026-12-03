@@ -35,18 +35,18 @@ class LenhDieuPhoiController extends Controller
         $trangThai = $this->get('trangThai', '');
 
         // NVK chỉ xem lệnh giao cho chính mình; QLK xem được toàn bộ
-        $workerId = ($userRole === 'NVK') ? ($currentUser['maNhanVien'] ?? '') : null;
+        $workerId = ($userRole === 'NVK') ? ($currentUser['maNhanVien'] ?? '__KHONG_CO_NV__') : null;
 
         $orders = $this->repo->getAssignedOrdersForWorker($workerId, ['trangThai' => $trangThai]);
         $canConfirm = Auth::can(self::MODULE, 'confirm');
 
         $this->render('lenh_dieu_phoi/index', [
-            'pageTitle'   => 'Lệnh điều phối được giao',
-            'orders'      => $orders,
-            'trangThai'   => $trangThai,
-            'userRole'    => $userRole,
+            'pageTitle' => 'Lệnh điều phối được giao',
+            'orders' => $orders,
+            'trangThai' => $trangThai,
+            'userRole' => $userRole,
             'currentUser' => $currentUser,
-            'canConfirm'  => $canConfirm,
+            'canConfirm' => $canConfirm,
         ]);
     }
 
@@ -71,11 +71,18 @@ class LenhDieuPhoiController extends Controller
             return;
         }
 
+        $currentUser = Auth::user();
+        if (Auth::role() === 'NVK' && ($order['maNhanVienThucHien'] ?? '') !== ($currentUser['maNhanVien'] ?? '')) {
+            http_response_code(403);
+            Flash::error('Bạn không được xem lệnh phân công cho nhân viên khác.');
+            $this->redirect('?route=lenh-dieu-phoi/index');
+            return;
+        }
         $canConfirm = Auth::can(self::MODULE, 'confirm');
 
         $this->render('lenh_dieu_phoi/detail_modal', [
-            'pageTitle'  => "Chi tiết lệnh điều phối {$id}",
-            'order'      => $order,
+            'pageTitle' => "Chi tiết lệnh điều phối {$id}",
+            'order' => $order,
             'canConfirm' => $canConfirm,
         ]);
     }
@@ -103,7 +110,7 @@ class LenhDieuPhoiController extends Controller
 
         $ok = $this->repo->confirmReceiptByWorker(
             $id,
-            $currentUser['maNhanVien'] ?? 'NVK',
+            $currentUser['maNhanVien'] ?? '',
             $currentUser['maTaiKhoan'] ?? null
         );
 
@@ -115,4 +122,37 @@ class LenhDieuPhoiController extends Controller
 
         $this->redirect('?route=lenh-dieu-phoi/index');
     }
+    /** Xác nhận xếp hàng THỰC TẾ theo dòng điều phối (NVK được giao). */
+    public function receive(): void
+    {
+        Auth::requirePermission(self::MODULE, 'receive');
+        if (!$this->isPost() || !$this->validateCsrf()) {
+            $this->redirect('?route=lenh-dieu-phoi/index');
+            return;
+        }
+        $id = (string) $this->post('maLenhDieuPhoi', '');
+        $detailId = (int) $this->post('idChiTiet', 0);
+        $qty = (float) $this->post('soLuongThucNhap', 0);
+        $token = (string) $this->post('maXacNhan', '');
+        $user = Auth::user();
+        try {
+            $result = $this->repo->receiveDispatchItem(
+                $id,
+                $detailId,
+                $qty,
+                (string) ($user['maNhanVien'] ?? ''),
+                $token,
+                $user['maTaiKhoan'] ?? null
+            );
+            Flash::success('Đã xác nhận nhập ' . number_format($result['soLuong'], 3, ',', '.') .
+                ' đơn vị tại ô được phân công.' . ($result['hoanThanh'] ? ' Lệnh đã hoàn thành.' : ''));
+        } catch (\Throwable $e) {
+            error_log('Lỗi xác nhận nhập thực tế: ' . $e->getMessage());
+            Flash::error($e instanceof \DomainException || $e instanceof \InvalidArgumentException
+                ? $e->getMessage()
+                : 'Không thể ghi nhận nhập thực tế. Kiểm tra migration, tồn kho và nhật ký lỗi.');
+        }
+        $this->redirect('?route=lenh-dieu-phoi/detail&id=' . urlencode($id));
+    }
+
 }

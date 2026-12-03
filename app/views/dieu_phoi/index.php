@@ -26,6 +26,11 @@
             <small class="text-muted">Phân bổ kho, khu vực và vị trí lưu trữ (ô/kệ) cho các lô hàng đã kiểm tra đạt chuẩn</small>
         </div>
         <div>
+            <?php if (\App\Core\Auth::can('de-nghi-dieu-phoi', 'index')): ?>
+                <a href="?route=de-nghi-dieu-phoi/index" class="btn btn-outline-primary btn-sm me-2">
+                    <i class="bi bi-file-earmark-check me-1"></i> Đề nghị / Phiếu nhập chờ duyệt
+                </a>
+            <?php endif; ?>
             <?php if ($canCreate): ?>
                 <a href="?route=dieu-phoi/create" class="btn btn-success btn-sm">
                     <i class="bi bi-arrow-left-right me-1"></i> Lập lệnh điều phối mới

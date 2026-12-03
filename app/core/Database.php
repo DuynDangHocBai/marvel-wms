@@ -18,6 +18,7 @@ class Database
     private function __construct()
     {
         $configFile = dirname(__DIR__, 2) . '/config/config.php';
+
         if (!file_exists($configFile)) {
             $configFile = dirname(__DIR__, 2) . '/config/config.example.php';
         }
@@ -25,32 +26,43 @@ class Database
         $config = require $configFile;
         $db = $config['db'] ?? [];
 
-        $host    = $db['host'] ?? '127.0.0.1';
-        $port    = $db['port'] ?? 3306;
-        $dbname  = $db['dbname'] ?? 'marvel_wms';
+        $host = $db['host'] ?? '127.0.0.1';
+        $port = $db['port'] ?? 3306;
+        $dbname = $db['dbname'] ?? 'marvel_wms';
         $charset = $db['charset'] ?? 'utf8mb4';
-        $user    = $db['username'] ?? 'root';
-        $pass    = $db['password'] ?? '';
+        $user = $db['username'] ?? 'root';
+        $pass = $db['password'] ?? '';
 
         $dsn = "mysql:host={$host};port={$port};dbname={$dbname};charset={$charset}";
 
+        // Cấu hình PDO tương thích PHP 8.5
         $options = [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-            PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES {$charset} COLLATE utf8mb4_unicode_ci",
+            PDO::ATTR_EMULATE_PREPARES => false,
         ];
 
         try {
-            $this->connection = new PDO($dsn, $user, $pass, $options);
+            $this->connection = new PDO(
+                $dsn,
+                $user,
+                $pass,
+                $options
+            );
         } catch (PDOException $e) {
             // Không lộ mật khẩu trong chuỗi lỗi
-            throw new PDOException("Lỗi kết nối cơ sở dữ liệu: " . $e->getMessage(), (int)$e->getCode());
+            throw new PDOException(
+                "Lỗi kết nối cơ sở dữ liệu: " . $e->getMessage(),
+                (int) $e->getCode()
+            );
         }
     }
 
     // Chặn clone và unserialize singleton
-    private function __clone() {}
+    private function __clone()
+    {
+    }
+
     public function __wakeup()
     {
         throw new \Exception("Cannot unserialize a singleton.");
@@ -61,6 +73,7 @@ class Database
         if (self::$instance === null) {
             self::$instance = new self();
         }
+
         return self::$instance;
     }
 
