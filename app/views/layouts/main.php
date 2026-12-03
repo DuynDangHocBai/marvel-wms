@@ -203,6 +203,18 @@ $navReportsCount = (int) ($workflowItems['hang-loi']['count'] ?? 0);
                         <i class="bi bi-pie-chart-fill"></i>
                         <span>Phân bổ số lượng</span>
                     </a>
+                    <?php if (\App\Core\Auth::can('yeu-cau-nhap', 'index')): ?>
+                    <a href="?route=yeu-cau-nhap/index" class="kv-dropdown-link">
+                        <i class="bi bi-search"></i>
+                        <span>Tìm kiếm đơn yêu cầu nhập</span>
+                    </a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Auth::can('phieu-xuat', 'index')): ?>
+                    <a href="?route=phieu-xuat/index" class="kv-dropdown-link">
+                        <i class="bi bi-box-arrow-right"></i>
+                        <span>Lập phiếu xuất kho</span>
+                    </a>
+                    <?php endif; ?>
                 </div>
             </li>
 

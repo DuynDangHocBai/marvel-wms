@@ -92,7 +92,7 @@ class HangLoiService
             $soLuongConLai = (float)($item['soLuongConLai'] ?? 0.0);
 
             if ($qty > $soLuongConLai) {
-                $errors[] = Messages::HL_EXC_6_1_OVER_QTY . "<br><small class='text-muted'>({$tenHang}: xử lý " . formatSo($qty) . " / còn " . formatSo($soLuongConLai) . ")</small>";
+                $errors[] = Messages::HL_EXC_6_1_OVER_QTY . " ({$tenHang}: xử lý " . formatSo($qty) . " / còn " . formatSo($soLuongConLai) . ")";
                 continue;
             }
 

@@ -19,7 +19,8 @@ use App\Controllers\LenhDieuPhoiController;
 use App\Controllers\TaiKhoanController;
 use App\Controllers\NhatKyController;
 use App\Controllers\MatHangController;
-use App\Controllers\LoHangController;
+use App\Controllers\YeuCauNhapController;
+use App\Controllers\PhieuXuatController;
 
 /**
  * Router điều hướng request dựa trên mảng whitelist cố định.
@@ -90,7 +91,13 @@ class Router
         'lenh-dieu-phoi/index' => [LenhDieuPhoiController::class, 'index'],
         'lenh-dieu-phoi/detail' => [LenhDieuPhoiController::class, 'detail'],
         'lenh-dieu-phoi/confirm' => [LenhDieuPhoiController::class, 'confirm'],
-        'lenh-dieu-phoi/receive' => [LenhDieuPhoiController::class, 'receive'],
+
+        // Tìm kiếm đơn yêu cầu nhập kho & Lập phiếu xuất kho (Cao Xuân Nguyên)
+        'yeu-cau-nhap/index'    => [YeuCauNhapController::class, 'index'],
+        'yeu-cau-nhap/detail'   => [YeuCauNhapController::class, 'detail'],
+        'phieu-xuat/index'      => [PhieuXuatController::class, 'index'],
+        'phieu-xuat/create'     => [PhieuXuatController::class, 'create'],
+        'phieu-xuat/detail'     => [PhieuXuatController::class, 'detail'],
 
         // Phân hệ Sản phẩm & Danh mục (UC 2.2.2)
         'products/index' => [MatHangController::class, 'index'],
