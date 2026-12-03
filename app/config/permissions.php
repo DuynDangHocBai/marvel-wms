@@ -171,5 +171,15 @@ return [
             'view' => ['QTV', 'BGD'],
             'write' => [], // Nhật ký chỉ đọc, sinh tự động từ Service
         ],
+        // Tra cứu thông tin theo lô
+        'tra-cuu-lo' => [
+            'name'        => 'Tra cứu thông tin theo lô',
+            'description' => 'Tra cứu thông tin lô hàng, số lượng tồn kho và chất lượng',
+            'group'       => 'KHO',
+            'icon'        => 'bi-search',
+            'default_url' => '?route=tra-cuu-lo/index',
+            'view'        => ['LKH', 'QLK', 'BGD'],
+            'write'       => [],
+        ],
     ],
 ];
