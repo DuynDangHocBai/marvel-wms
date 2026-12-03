@@ -62,8 +62,10 @@ class KiemKeService
             }
 
             // 2. Kiểm tra số lượng sổ sách và đơn giá
-            if ($book === null || $book === '' || !is_numeric($book) || (float)$book < 0
-                || $price === null || $price === '' || !is_numeric($price) || (float)$price < 0) {
+            if (
+                $book === null || $book === '' || !is_numeric($book) || (float)$book < 0
+                || $price === null || $price === '' || !is_numeric($price) || (float)$price < 0
+            ) {
                 $errors[] = "Không đủ thông tin để tính chênh lệch: {$sku} (số lượng sổ sách hoặc đơn giá).";
                 continue;
             }
@@ -113,4 +115,3 @@ class KiemKeService
         ];
     }
 }
-
