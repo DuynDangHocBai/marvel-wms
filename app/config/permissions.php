@@ -1,4 +1,5 @@
 <?php
+
 /**
  * NGUỒN PHÂN QUYỀN DUY NHẤT (Single Source of Truth)
  * Quy định ma trận quyền XEM và GHI cho từng phân hệ/chức năng theo vai trò người dùng.
@@ -40,7 +41,16 @@ return [
             'view' => ['LKH', 'QLK', 'BGD'],
             'write' => ['LKH'],
         ],
-
+        // 2. Lập kế hoạch sản xuất
+        'ke-hoach-san-xuat' => [
+            'name'        => 'Lập kế hoạch sản xuất',
+            'description' => 'Tổng hợp đơn hàng, lập kế hoạch sản xuất và tính nhu cầu nguyên vật liệu theo BOM',
+            'group'       => 'KE_HOACH',
+            'icon'        => 'bi-calendar-check',
+            'default_url' => '?route=ke-hoach-san-xuat/index',
+            'view'        => ['LKH', 'QLK', 'BGD'],
+            'write'       => ['LKH'],
+        ],
         // 2. Tạo lệnh sản xuất
         'lenh-san-xuat' => [
             'name' => 'Tạo lệnh sản xuất',
