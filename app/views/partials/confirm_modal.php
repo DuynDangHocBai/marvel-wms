@@ -29,7 +29,7 @@
         </div>
 
         <div class="modal-footer" style="justify-content: flex-end; gap: 10px;">
-            <button type="button" class="btn btn-secondary" data-modal-close>
+            <button type="button" class="btn btn-danger" data-modal-close>
                 Hủy bỏ
             </button>
             <a href="<?= htmlspecialchars($confirmUrl ?? '#') ?>" class="btn btn-primary">

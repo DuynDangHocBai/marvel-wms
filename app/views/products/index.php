@@ -141,7 +141,15 @@ $totalKhachDat = 311.3;
         <!-- TOOLBAR TRÊN CÙNG -->
         <div class="kv-toolbar">
             <div class="kv-toolbar-left">
-                <h1 class="kv-title">Hàng hóa</h1>
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-0" style="font-size: 11px;">
+                            <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Hàng hóa</a></li>
+                            <li class="breadcrumb-item active" aria-current="page">Danh mục sản phẩm</li>
+                        </ol>
+                    </nav>
+                    <h1 class="kv-title mb-0">Hàng hóa</h1>
+                </div>
 
                 <!-- Dropdown lọc danh mục/loại hàng -->
                 <select class="kv-select-inline" name="loaiHang" onchange="filterCategory(this.value)">
@@ -290,12 +298,20 @@ $totalKhachDat = 311.3;
 
                                 <!-- 7. Giá bán -->
                                 <td class="kv-right" style="font-weight: 600; color: #0f172a;">
-                                    <?= number_format((float)$p['giaBan'], 0, ',', '.') ?>
+                                    <?php if (in_array($p['loaiHang'] ?? '', ['NGUYEN_VAT_LIEU', 'BAO_BI'], true)): ?>
+                                        <span class="text-muted">—</span>
+                                    <?php else: ?>
+                                        <?= number_format((float)$p['giaBan'], 0, ',', '.') ?>
+                                    <?php endif; ?>
                                 </td>
 
                                 <!-- 8. Giá vốn -->
                                 <td class="kv-right" style="color: #475569;">
-                                    <?= number_format((float)$p['giaNhap'], 0, ',', '.') ?>
+                                    <?php if (($p['loaiHang'] ?? '') === 'THANH_PHAM' && (float)$p['giaNhap'] <= 0): ?>
+                                        <span class="text-muted">—</span>
+                                    <?php else: ?>
+                                        <?= number_format((float)$p['giaNhap'], 0, ',', '.') ?>
+                                    <?php endif; ?>
                                 </td>
 
                                 <!-- 9. Đặt NCC -->
@@ -338,6 +354,7 @@ $totalKhachDat = 311.3;
                 </tbody>
             </table>
         </div>
+        <?php \App\Helpers\PaginationHelper::render($pagination ?? []); ?>
     </section>
 </div>
 

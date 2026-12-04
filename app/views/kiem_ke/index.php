@@ -36,7 +36,7 @@ $canWrite = $canWrite ?? false;
                 <ol class="breadcrumb mb-1 small">
                     <li class="breadcrumb-item">
                         <a href="?route=dashboard/index" class="text-decoration-none">
-                            Kho vận
+                            Kiểm định &amp; Xử lý
                         </a>
                     </li>
                     <li class="breadcrumb-item">
@@ -45,14 +45,14 @@ $canWrite = $canWrite ?? false;
                         </a>
                     </li>
                     <li class="breadcrumb-item active" aria-current="page">
-                        Tra cứu báo cáo
+                        Kiểm kê &amp; Chênh lệch kho
                     </li>
                 </ol>
             </nav>
 
             <h4 class="mb-1 fw-bold text-dark">
                 <i class="bi bi-file-earmark-bar-graph me-2 text-primary"></i>
-                Tra cứu báo cáo kiểm kê
+                Kiểm kê &amp; Chênh lệch kho
             </h4>
 
             <small class="text-muted">
@@ -60,13 +60,13 @@ $canWrite = $canWrite ?? false;
             </small>
         </div>
 
-        <div>
-            <button type="button"
-                class="btn btn-outline-secondary btn-sm"
-                onclick="window.print()">
-                <i class="bi bi-printer me-1"></i>
-                In báo cáo
-            </button>
+        <div class="d-flex gap-2">
+            <?php if (!empty($canCreate)): ?>
+                <a href="?route=kiem-ke/create" class="btn btn-success btn-sm">
+                    <i class="bi bi-plus-circle me-1"></i>
+                    + Lập biên bản kiểm kê
+                </a>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -74,9 +74,9 @@ $canWrite = $canWrite ?? false;
     <div class="card shadow-sm border-0 mb-3">
 
         <div class="card-header bg-white py-2 px-3 border-bottom">
-            <span class="fw-bold text-primary small">
-                <i class="bi bi-funnel me-1"></i>
-                ĐIỀU KIỆN TRA CỨU
+            <span class="fw-bold small" style="color: #1e293b;">
+                <i class="bi bi-funnel-fill me-1" style="color: #1d4ed8;"></i>
+                Điều kiện tra cứu
             </span>
         </div>
 
@@ -132,16 +132,6 @@ $canWrite = $canWrite ?? false;
                     <select name="trangThai" class="form-select form-select-sm">
                         <option value="">-- Tất cả --</option>
 
-                        <option value="DANG_KIEM_KE"
-                            <?= ($filters['trangThai'] ?? '') === 'DANG_KIEM_KE' ? 'selected' : '' ?>>
-                            Đang kiểm kê
-                        </option>
-
-                        <option value="CHO_QLK_DUYET"
-                            <?= ($filters['trangThai'] ?? '') === 'CHO_QLK_DUYET' ? 'selected' : '' ?>>
-                            Chờ QLK duyệt
-                        </option>
-
                         <option value="CHO_BGD_DUYET"
                             <?= ($filters['trangThai'] ?? '') === 'CHO_BGD_DUYET' ? 'selected' : '' ?>>
                             Chờ BGD duyệt
@@ -154,7 +144,7 @@ $canWrite = $canWrite ?? false;
 
                         <option value="TU_CHOI"
                             <?= ($filters['trangThai'] ?? '') === 'TU_CHOI' ? 'selected' : '' ?>>
-                            Từ chối
+                            Từ chối duyệt
                         </option>
                     </select>
                 </div>
@@ -211,19 +201,30 @@ $canWrite = $canWrite ?? false;
         <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
 
             <div>
-                <span class="fw-bold text-dark small">
+                <span class="fw-bold small" style="color: #1e293b;">
                     <i class="bi bi-table me-1"></i>
-                    KẾT QUẢ TRA CỨU
+                    Danh sách biên bản kiểm kê
                 </span>
 
-                <span class="badge bg-primary ms-2">
-                    <?= count($items) ?> biên bản
+                <span class="badge rounded-pill bg-light text-secondary border ms-2">
+                    <?= (int)($pagination['totalRecords'] ?? count($items)) ?> biên bản
                 </span>
             </div>
 
-            <small class="text-muted">
-                Dữ liệu báo cáo kiểm kê
-            </small>
+            <?php
+                $exportParams = array_filter([
+                    'route'     => 'kiem-ke/index',
+                    'export'    => '1',
+                    'keyword'   => $filters['keyword'] ?? '',
+                    'maKho'     => $filters['maKho'] ?? '',
+                    'trangThai' => $filters['trangThai'] ?? '',
+                    'tuNgay'    => $filters['tuNgay'] ?? '',
+                    'denNgay'   => $filters['denNgay'] ?? '',
+                ], static fn($v) => $v !== '');
+            ?>
+            <a href="?<?= htmlspecialchars(http_build_query($exportParams), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-sm text-white" style="background-color: #15803d; border-color: #15803d;">
+                <i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel
+            </a>
 
         </div>
 
@@ -288,10 +289,6 @@ $canWrite = $canWrite ?? false;
                                         break;
 
                                     case 'CHO_QLK_DUYET':
-                                        $badgeClass = 'bg-warning text-dark';
-                                        $badgeText = 'Chờ QLK duyệt';
-                                        break;
-
                                     case 'CHO_BGD_DUYET':
                                         $badgeClass = 'bg-warning text-dark';
                                         $badgeText = 'Chờ BGD duyệt';
@@ -304,7 +301,7 @@ $canWrite = $canWrite ?? false;
 
                                     case 'TU_CHOI':
                                         $badgeClass = 'bg-danger';
-                                        $badgeText = 'Từ chối';
+                                        $badgeText = 'Từ chối duyệt';
                                         break;
                                 }
                                 ?>
@@ -355,7 +352,7 @@ $canWrite = $canWrite ?? false;
 
                                     <!-- SỐ MẶT HÀNG -->
                                     <td class="text-center">
-                                        <span class="badge bg-secondary">
+                                        <span class="badge rounded-pill bg-light text-dark border">
                                             <?= (int) ($item['soMatHang'] ?? 0) ?> SKU
                                         </span>
                                     </td>
@@ -382,19 +379,8 @@ $canWrite = $canWrite ?? false;
                                             class="btn btn-outline-primary btn-sm py-1 px-2"
                                             title="Xem chi tiết">
                                             <i class="bi bi-eye me-1"></i>
-                                            Chi tiết
+                                            Xem
                                         </a>
-
-                                        <?php if ($canWrite && ($item['trangThai'] ?? '') === 'DANG_KIEM_KE'): ?>
-
-                                            <a
-                                                href="?route=kiem-ke/update&id=<?= urlencode($item['maBienBan']) ?>"
-                                                class="btn btn-success btn-sm py-1 px-2 ms-1"
-                                                title="Cập nhật chênh lệch">
-                                                <i class="bi bi-calculator"></i>
-                                            </a>
-
-                                        <?php endif; ?>
 
                                     </td>
 
@@ -409,6 +395,7 @@ $canWrite = $canWrite ?? false;
                 </table>
 
             </div>
+            <?php \App\Helpers\PaginationHelper::render($pagination ?? []); ?>
         </div>
     </div>
 

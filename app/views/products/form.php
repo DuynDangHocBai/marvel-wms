@@ -14,8 +14,8 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
         <div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-1" style="font-size: 11px;">
-                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
-                    <li class="breadcrumb-item"><a href="?route=products/index" class="text-decoration-none">Hàng hóa</a></li>
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Hàng hóa</a></li>
+                    <li class="breadcrumb-item"><a href="?route=products/index" class="text-decoration-none">Danh mục sản phẩm &amp; NVL</a></li>
                     <li class="breadcrumb-item active"><?= $isEdit ? 'Chỉnh sửa' : 'Thêm mới' ?></li>
                 </ol>
             </nav>
@@ -92,12 +92,34 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
 
                     <div class="col-md-4">
                         <label class="form-label" for="nhomHang">Nhóm hàng</label>
-                        <input type="text"
-                               id="nhomHang"
-                               name="nhomHang"
-                               class="form-control form-control-sm"
-                               placeholder="Bánh quy, Kẹo dẻo, Bột..."
-                               value="<?= htmlspecialchars($product['nhomHang'] ?? '') ?>">
+                        <?php
+                            $currentNhom = trim((string)($product['nhomHang'] ?? ''));
+                            $currentLoai = (string)($product['loaiHang'] ?? 'NGUYEN_VAT_LIEU');
+                            $catalog = $nhomHangCatalog ?? ['ALL' => []];
+                            $primaryGroups = $catalog[$currentLoai] ?? [];
+                            $allGroups = $catalog['ALL'] ?? [];
+                            $otherGroups = array_values(array_diff($allGroups, $primaryGroups));
+                        ?>
+                        <select id="nhomHang" name="nhomHang" class="form-select form-select-sm">
+                            <option value="">-- Chọn nhóm hàng --</option>
+                            <?php if (!empty($primaryGroups)): ?>
+                                <optgroup label="Nhóm hàng phù hợp">
+                                    <?php foreach ($primaryGroups as $g): ?>
+                                        <option value="<?= htmlspecialchars($g) ?>" <?= $currentNhom === $g ? 'selected' : '' ?>><?= htmlspecialchars($g) ?></option>
+                                    <?php endforeach; ?>
+                                </optgroup>
+                            <?php endif; ?>
+                            <?php if (!empty($otherGroups)): ?>
+                                <optgroup label="Nhóm hàng khác">
+                                    <?php foreach ($otherGroups as $g): ?>
+                                        <option value="<?= htmlspecialchars($g) ?>" <?= $currentNhom === $g ? 'selected' : '' ?>><?= htmlspecialchars($g) ?></option>
+                                    <?php endforeach; ?>
+                                </optgroup>
+                            <?php endif; ?>
+                            <?php if ($currentNhom !== '' && !in_array($currentNhom, $allGroups, true)): ?>
+                                <option value="<?= htmlspecialchars($currentNhom) ?>" selected><?= htmlspecialchars($currentNhom) ?></option>
+                            <?php endif; ?>
+                        </select>
                     </div>
 
                     <div class="col-md-5">
@@ -120,7 +142,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
             </div>
             <div class="card-body">
                 <div class="row g-3">
-                    <div class="col-md-3">
+                    <div class="col-md-3" id="giaNhapWrap">
                         <label class="form-label" for="giaNhap">Giá vốn (Giá nhập) <span class="text-danger">*</span></label>
                         <input type="number"
                                id="giaNhap"
@@ -133,7 +155,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                                value="<?= htmlspecialchars($product['giaNhap'] ?? '') ?>">
                     </div>
 
-                    <div class="col-md-3">
+                    <div class="col-md-3" id="giaBanWrap">
                         <label class="form-label" for="giaBan">Giá bán niêm yết <span class="text-danger">*</span></label>
                         <input type="number"
                                id="giaBan"
@@ -146,10 +168,10 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                                value="<?= htmlspecialchars($product['giaBan'] ?? '') ?>">
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-6" id="maNCCWrap">
                         <label class="form-label" for="maNCC">Nhà cung cấp</label>
                         <select id="maNCC" name="maNCC" class="form-select form-select-sm">
-                            <option value="">-- Chưa gán / Sản xuất nội bộ --</option>
+                            <option value="">-- Sản xuất nội bộ --</option>
                             <?php foreach ($suppliers as $s): ?>
                                 <option value="<?= htmlspecialchars($s['maNCC']) ?>" <?= ($product['maNCC'] ?? '') === $s['maNCC'] ? 'selected' : '' ?>>
                                     [<?= htmlspecialchars($s['maNCC']) ?>] <?= htmlspecialchars($s['tenNCC']) ?>
@@ -203,7 +225,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                 </div>
             </div>
             <div class="card-footer bg-white py-2 text-end border-top">
-                <button type="button" class="btn btn-secondary btn-sm me-2" onclick="confirmCancel()">
+                <button type="button" class="btn btn-danger btn-sm me-2" onclick="confirmCancel()">
                     Hủy bỏ
                 </button>
                 <button type="submit" class="btn btn-success btn-sm">
@@ -220,4 +242,117 @@ function confirmCancel() {
         window.location.href = "?route=products/index";
     }
 }
+
+(() => {
+    const catalog = <?= json_encode($nhomHangCatalog ?? ['ALL' => []], JSON_UNESCAPED_UNICODE) ?>;
+    const isEdit = <?= !empty($isEdit) ? 'true' : 'false' ?>;
+    const loaiSelect = document.getElementById('loaiHang');
+    const nhomSelect = document.getElementById('nhomHang');
+    const maSkuInput = document.getElementById('maSKU');
+    const giaNhapWrap = document.getElementById('giaNhapWrap');
+    const giaNhapInput = document.getElementById('giaNhap');
+    const giaBanWrap = document.getElementById('giaBanWrap');
+    const giaBanInput = document.getElementById('giaBan');
+    const maNCCSelect = document.getElementById('maNCC');
+
+    if (!loaiSelect || !nhomSelect) return;
+
+    function syncNhomHang() {
+        const selectedVal = nhomSelect.value;
+        const loai = loaiSelect.value;
+        const primary = Array.isArray(catalog[loai]) ? catalog[loai] : [];
+        const all = Array.isArray(catalog.ALL) ? catalog.ALL : [];
+        const primarySet = new Set(primary);
+        const others = all.filter(g => !primarySet.has(g));
+
+        nhomSelect.innerHTML = '<option value="">-- Chọn nhóm hàng --</option>';
+        if (primary.length > 0) {
+            const og1 = document.createElement('optgroup');
+            og1.label = 'Nhóm hàng phù hợp';
+            primary.forEach(g => {
+                const opt = document.createElement('option');
+                opt.value = g;
+                opt.textContent = g;
+                og1.appendChild(opt);
+            });
+            nhomSelect.appendChild(og1);
+        }
+        if (others.length > 0) {
+            const og2 = document.createElement('optgroup');
+            og2.label = 'Nhóm hàng khác';
+            others.forEach(g => {
+                const opt = document.createElement('option');
+                opt.value = g;
+                opt.textContent = g;
+                og2.appendChild(opt);
+            });
+            nhomSelect.appendChild(og2);
+        }
+        if (selectedVal) {
+            if (!Array.from(nhomSelect.options).some(o => o.value === selectedVal)) {
+                const customOpt = document.createElement('option');
+                customOpt.value = selectedVal;
+                customOpt.textContent = selectedVal;
+                nhomSelect.appendChild(customOpt);
+            }
+            nhomSelect.value = selectedVal;
+        }
+    }
+
+    function syncByLoaiHang(isUserChange = false) {
+        const loai = loaiSelect.value;
+        const isFinished = (loai === 'THANH_PHAM');
+
+        if (isFinished) {
+            if (giaNhapWrap) giaNhapWrap.style.display = 'none';
+            if (giaNhapInput) {
+                giaNhapInput.required = false;
+                giaNhapInput.min = '0';
+                giaNhapInput.value = '0';
+            }
+            if (giaBanWrap) giaBanWrap.style.display = '';
+            if (giaBanInput) {
+                giaBanInput.required = true;
+                giaBanInput.min = '0.01';
+                if (isUserChange && giaBanInput.value === '0') giaBanInput.value = '';
+            }
+            if (maNCCSelect) {
+                maNCCSelect.value = '';
+                maNCCSelect.disabled = true;
+                maNCCSelect.classList.add('bg-light');
+            }
+        } else {
+            if (giaNhapWrap) giaNhapWrap.style.display = '';
+            if (giaNhapInput) {
+                giaNhapInput.required = true;
+                giaNhapInput.min = '0.01';
+                if (isUserChange && giaNhapInput.value === '0') giaNhapInput.value = '';
+            }
+            if (giaBanWrap) giaBanWrap.style.display = 'none';
+            if (giaBanInput) {
+                giaBanInput.required = false;
+                giaBanInput.min = '0';
+                giaBanInput.value = '0';
+            }
+            if (maNCCSelect) {
+                maNCCSelect.disabled = false;
+                maNCCSelect.classList.remove('bg-light');
+            }
+        }
+
+        if (maSkuInput && !isEdit) {
+            const prefixMap = {
+                NGUYEN_VAT_LIEU: 'VD: NVL019...',
+                BAO_BI: 'VD: BB019...',
+                THANH_PHAM: 'VD: SP019...'
+            };
+            maSkuInput.placeholder = prefixMap[loai] || 'VD: NVL019, SP011...';
+        }
+
+        syncNhomHang();
+    }
+
+    loaiSelect.addEventListener('change', () => syncByLoaiHang(true));
+    syncByLoaiHang(false);
+})();
 </script>

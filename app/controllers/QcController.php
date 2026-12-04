@@ -16,17 +16,44 @@ final class QcController extends Controller
     public function index(): void
     {
         Auth::requirePermission(self::MODULE,'index');
+        $filters = [
+            'keyword'   => trim((string) $this->get('keyword', '')),
+            'loai'      => trim((string) $this->get('loai', '')),
+            'trangThai' => trim((string) $this->get('trangThai', '')),
+            'tuNgay'    => trim((string) $this->get('tuNgay', '')),
+            'denNgay'   => trim((string) $this->get('denNgay', '')),
+        ];
         try {
-            $docs=$this->repo->documents();
+            $items = $this->repo->listAll($filters);
+            if ($this->get('export') === '1') {
+                $rows = [];
+                foreach ($items as $it) {
+                    $rows[] = [
+                        $it['maChungTu'] ?? '',
+                        $it['loaiNghiepVu'] ?? '',
+                        !empty($it['ngayChungTu']) ? date('d/m/Y H:i', strtotime($it['ngayChungTu'])) : '',
+                        $it['tenKho'] ?? ($it['maKho'] ?? ''),
+                        $it['tenNhanVienLap'] ?? '',
+                        $it['ketQuaQC'] ?? 'CHO_KIEM',
+                    ];
+                }
+                \App\Helpers\PaginationHelper::exportCsv(
+                    'kiem_dinh_qa_qc_' . date('Ymd_His') . '.csv',
+                    ['Mã chứng từ', 'Loại nghiệp vụ', 'Ngày chứng từ', 'Kho', 'Người lập', 'Kết quả QC'],
+                    $rows
+                );
+            }
+            $paged = \App\Helpers\PaginationHelper::paginateArray($items);
             $this->render('qc/index',[
-                'pageTitle'=>'Phiếu chờ QC duyệt',
-                'documents'=>$docs,
-                'recent'=>$this->repo->recent(),
+                'pageTitle'=>'Kiểm định chất lượng (QA/QC)',
+                'items'=>$paged['items'],
+                'pagination'=>$paged['pagination'],
+                'filters'=>$filters,
                 'canWrite'=>Auth::can(self::MODULE,'create'),
             ]);
         } catch (\Throwable $e) {
             error_log('QC inbox: '.$e->getMessage());
-            Flash::error('Không thể tải phiếu chờ QC. Kiểm tra đã chạy SQL nâng cấp hộp thư QC.');
+            Flash::error('Không thể tải danh sách kiểm định QA/QC.');
             $this->redirect('?route=dashboard/index');
         }
     }
@@ -40,7 +67,7 @@ final class QcController extends Controller
             $source=$this->repo->getSource($kind,$id);
             $lines=$this->repo->getLines($kind,$id);
             $this->render('qc/inspect',[
-                'pageTitle'=>'Duyệt QC '.$id,
+                'pageTitle'=>'Chi tiết kiểm định QA/QC: '.$id,
                 'kind'=>$kind,'id'=>$id,'source'=>$source,'lines'=>$lines,
                 'last'=>$this->repo->lastResult($kind,$id),
             ]);

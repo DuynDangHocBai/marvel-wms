@@ -20,24 +20,27 @@ use App\Core\Csrf;
                     <li class="breadcrumb-item active" aria-current="page">Lệnh điều phối được giao</li>
                 </ol>
             </nav>
-            <h4 class="mb-0 fw-bold text-dark">Nhiệm vụ bốc dỡ & xếp dỡ hàng vào ô kệ</h4>
-            <small class="text-muted">Danh sách các lệnh điều phối kho được giao cho nhân viên kho bốc xếp và lưu kho chính xác</small>
-        </div>
-        <div>
-            <span class="badge bg-primary px-3 py-2">BỐC XẾP & LƯU KHO</span>
+            <h1 class="h4 mb-0 fw-bold text-dark">Lệnh điều phối được giao</h1>
         </div>
     </div>
 
     <!-- BỘ LỌC TÌM KIẾM -->
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom">
-            <span class="fw-bold text-primary small"><i class="bi bi-funnel me-1"></i> LỌC TRẠNG THÁI LỆNH</span>
+            <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-funnel-fill me-1" style="color: #1d4ed8;"></i> Điều kiện tra cứu</span>
         </div>
         <div class="card-body p-3">
             <form method="GET" action="" class="row g-2 align-items-end">
                 <input type="hidden" name="route" value="lenh-dieu-phoi/index">
 
-                <div class="col-md-6 col-sm-8">
+                <div class="col-md-4 col-sm-6">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Mã lệnh / Phiếu nhập nguồn</label>
+                    <input type="text" name="keyword" class="form-control form-control-sm"
+                           placeholder="VD: LDP-2612-0001, PNK-..."
+                           value="<?= htmlspecialchars($keyword ?? '') ?>">
+                </div>
+
+                <div class="col-md-5 col-sm-6">
                     <label class="form-label small fw-semibold text-secondary mb-1">Trạng thái thực hiện</label>
                     <select name="trangThai" class="form-select form-select-sm">
                         <option value="">-- Tất cả trạng thái --</option>
@@ -47,9 +50,9 @@ use App\Core\Csrf;
                     </select>
                 </div>
 
-                <div class="col-md-3 col-sm-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-search me-1"></i> Lọc</button>
-                    <a href="?route=lenh-dieu-phoi/index" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-counterclockwise"></i></a>
+                <div class="col-md-3 col-sm-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-fill" style="background-color: #1d4ed8; border-color: #1d4ed8;"><i class="bi bi-search me-1"></i> Lọc</button>
+                    <a href="?route=lenh-dieu-phoi/index" class="btn btn-outline-secondary btn-sm" title="Đặt lại bộ lọc"><i class="bi bi-arrow-counterclockwise"></i></a>
                 </div>
             </form>
         </div>
@@ -59,8 +62,8 @@ use App\Core\Csrf;
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
             <div>
-                <span class="fw-bold text-dark small"><i class="bi bi-card-checklist me-1"></i> DANH SÁCH LỆNH ĐIỀU PHỐI</span>
-                <span class="badge bg-primary ms-2"><?= count($orders) ?> lệnh</span>
+                <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-card-checklist me-1"></i> Danh sách lệnh điều phối</span>
+                <span class="badge rounded-pill bg-light text-secondary border ms-2"><?= (int)($pagination['totalRecords'] ?? count($orders)) ?> lệnh</span>
             </div>
             <div>
                 <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
@@ -124,7 +127,7 @@ use App\Core\Csrf;
                                     </td>
                                     <td class="text-center">
                                         <a href="?route=lenh-dieu-phoi/detail&id=<?= urlencode($o['maLenhDieuPhoi']) ?>" class="btn btn-outline-primary btn-sm py-1 px-2">
-                                            <i class="bi bi-eye me-1"></i> Chi tiết
+                                            <i class="bi bi-eye me-1"></i> Xem
                                         </a>
                                         <?php if ($o['trangThai'] === 'CHO_THUC_HIEN' && $canConfirm): ?>
                                             <form method="POST" action="?route=lenh-dieu-phoi/confirm" class="d-inline-block ms-1">
@@ -142,6 +145,7 @@ use App\Core\Csrf;
                     </tbody>
                 </table>
             </div>
+            <?php \App\Helpers\PaginationHelper::render($pagination ?? []); ?>
         </div>
     </div>
 </div>

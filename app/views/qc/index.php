@@ -1,49 +1,163 @@
 <?php
-$h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
-$labels=[
- 'DE_NGHI_NHAP'=>'Đề nghị nhập (LKH)',
- 'NHAP'=>'Phiếu nhập kho', 'XUAT'=>'Phiếu xuất kho',
- 'TRA_VE'=>'Hàng trả về', 'HANG_LOI'=>'Hàng lỗi/hỏng',
+$h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$items = $items ?? [];
+$filters = $filters ?? ['keyword' => '', 'loai' => '', 'trangThai' => '', 'tuNgay' => '', 'denNgay' => ''];
+
+$kindLabels = [
+    'DE_NGHI_NHAP' => 'Phiếu nhập kho',
+    'NHAP'         => 'Phiếu nhập kho',
+    'XUAT'         => 'Phiếu xuất kho',
+    'TRA_VE'       => 'Kiểm định định kỳ',
+    'HANG_LOI'     => 'Kiểm định định kỳ',
 ];
-$kinds=['DE_NGHI_NHAP','NHAP','XUAT','TRA_VE','HANG_LOI'];
-$totals=array_fill_keys($kinds,0);
-foreach ($documents as $d) if(isset($totals[$d['loai']])) $totals[$d['loai']]++;
+$statusMap = [
+    'CHO_KIEM'  => ['Chờ kiểm định QC', 'bg-warning text-dark'],
+    'DAT'       => ['Đạt kiểm định', 'bg-success'],
+    'KHONG_DAT' => ['Không đạt kiểm định', 'bg-danger'],
+];
 ?>
-<div class="container-fluid p-3 p-md-4 bg-light" style="min-height:78vh">
- <nav class="small mb-2"><a href="?route=dashboard/index">Tổng quan</a> / Phiếu chờ QC duyệt</nav>
- <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
-   <div><h4 class="fw-bold mb-1"><i class="bi bi-clipboard2-check me-2 text-primary"></i>Phiếu chờ QC duyệt</h4>
-    <div class="text-muted small">Tập trung tất cả đề nghị nhập, phiếu nhập, phiếu xuất, hàng trả về và hàng lỗi cần kiểm định.</div></div>
-   <span class="badge bg-danger fs-6"><?= count($documents) ?> phiếu chờ</span>
- </div>
- <div class="alert alert-info py-2 small"><strong>Quy trình:</strong> LKH lập đề nghị → QC kiểm tra số lượng, ghi ĐẠT/KHÔNG ĐẠT → nếu đạt chuyển QLK duyệt → QLK lập phiếu nhập và phát điều phối → NVK thực hiện. Chứng từ xuất, trả về, hàng lỗi cũng được kiểm định tại đây. QC không có quyền phát lệnh.</div>
- <div class="row g-2 mb-3">
- <?php foreach($kinds as $kind): ?>
-  <div class="col-6 col-lg"><div class="border bg-white rounded p-2 text-center"><div class="fw-semibold small"><?= $h($labels[$kind]) ?></div><div class="fw-bold fs-5 text-<?= $totals[$kind]>0?'danger':'secondary' ?>"><?= $totals[$kind] ?></div></div></div>
- <?php endforeach; ?>
- </div>
- <div class="card shadow-sm mb-3">
-  <div class="card-header d-flex justify-content-between"><strong>Danh sách phiếu cần duyệt</strong><small class="text-muted">Nhấn “Mở kiểm định” để ghi số lượng và quyết định</small></div>
-  <div class="table-responsive"><table class="table table-bordered table-hover align-middle mb-0" style="min-width:790px">
-   <thead class="table-light"><tr><th>Loại nghiệp vụ</th><th>Mã chứng từ</th><th>Kết quả QC hiện tại</th><th>Lần kiểm</th><th>Thao tác</th></tr></thead>
-   <tbody>
-   <?php foreach($documents as $d): ?>
-    <tr><td><?= $h($labels[$d['loai']]??$d['loai']) ?></td>
-      <td><strong><?= $h($d['id']) ?></strong></td>
-      <td><span class="badge bg-warning text-dark">Chờ QC</span></td>
-      <td><?= $h($d['lanKiem']??'-') ?></td>
-      <td><?php if($canWrite): ?>
-        <a class="btn btn-sm btn-primary" href="?route=kiem-dinh-qc/inspect&amp;kind=<?= rawurlencode($d['loai']) ?>&amp;id=<?= rawurlencode($d['id']) ?>"><i class="bi bi-check2-square me-1"></i>Mở kiểm định</a>
-        <?php else: ?><span class="text-muted">Chỉ xem</span><?php endif; ?></td>
-    </tr>
-   <?php endforeach; ?>
-   <?php if(!$documents): ?><tr><td colspan="5" class="text-center text-success py-4"><i class="bi bi-check-circle"></i> Không còn phiếu chờ QC.</td></tr><?php endif; ?>
-   </tbody></table></div>
- </div>
- <div class="card shadow-sm"><div class="card-header"><strong>Kết quả QC gần đây</strong></div>
-  <div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0"><thead><tr><th>Chứng từ</th><th>Nghiệp vụ</th><th>Kết luận</th><th>Nhân viên</th><th>Ngày kiểm</th></tr></thead><tbody>
-  <?php foreach ($recent as $r): ?><tr><td><?= $h($r['id']) ?></td><td><?= $h($labels[$r['loai']]??$r['loai']) ?></td><td><span class="badge bg-<?= $r['ketQuaQC']==='DAT'?'success':'danger' ?>"><?= $h($r['ketQuaQC']) ?></span></td><td><?= $h($r['maNhanVienQC']) ?></td><td><?= $h($r['ngayKiemTra']) ?></td></tr><?php endforeach; ?>
-  <?php if(!$recent): ?><tr><td colspan="5" class="text-center text-muted p-3">Chưa có kết quả QC.</td></tr><?php endif; ?>
-  </tbody></table></div>
- </div>
+<div class="container-fluid p-4" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1 small">
+          <li class="breadcrumb-item"><a href="?route=kiem-dinh-qc/index" class="text-decoration-none">Kiểm định &amp; Xử lý</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Kiểm định chất lượng (QA/QC)</li>
+        </ol>
+      </nav>
+      <h4 class="fw-bold mb-0 text-dark">Kiểm định chất lượng (QA/QC)</h4>
+    </div>
+  </div>
+
+  <!-- Điều kiện tra cứu -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white py-2 px-3 border-bottom">
+      <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-funnel-fill me-1" style="color: #1d4ed8;"></i>Điều kiện tra cứu</span>
+    </div>
+    <div class="card-body p-3">
+      <form method="GET" action="" class="row g-2 align-items-end">
+        <input type="hidden" name="route" value="kiem-dinh-qc/index">
+
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label small fw-semibold text-secondary mb-1">Mã chứng từ</label>
+          <input type="text" name="keyword" class="form-control form-control-sm"
+                 placeholder="VD: PNK-2612-0001, PXK-..." value="<?= $h($filters['keyword'] ?? '') ?>">
+        </div>
+
+        <div class="col-lg-2 col-md-4 col-sm-6">
+          <label class="form-label small fw-semibold text-secondary mb-1">Loại nghiệp vụ</label>
+          <select name="loai" class="form-select form-select-sm">
+            <option value="">-- Tất cả --</option>
+            <option value="NHAP" <?= ($filters['loai'] ?? '') === 'NHAP' ? 'selected' : '' ?>>Phiếu nhập kho</option>
+            <option value="XUAT" <?= ($filters['loai'] ?? '') === 'XUAT' ? 'selected' : '' ?>>Phiếu xuất kho</option>
+            <option value="DINH_KY" <?= ($filters['loai'] ?? '') === 'DINH_KY' ? 'selected' : '' ?>>Kiểm định định kỳ</option>
+          </select>
+        </div>
+
+        <div class="col-lg-2 col-md-4 col-sm-6">
+          <label class="form-label small fw-semibold text-secondary mb-1">Trạng thái QC</label>
+          <select name="trangThai" class="form-select form-select-sm">
+            <option value="">-- Tất cả trạng thái --</option>
+            <option value="CHO_KIEM" <?= ($filters['trangThai'] ?? '') === 'CHO_KIEM' ? 'selected' : '' ?>>Chờ kiểm định QC</option>
+            <option value="DAT" <?= ($filters['trangThai'] ?? '') === 'DAT' ? 'selected' : '' ?>>Đạt kiểm định</option>
+            <option value="KHONG_DAT" <?= ($filters['trangThai'] ?? '') === 'KHONG_DAT' ? 'selected' : '' ?>>Không đạt kiểm định</option>
+          </select>
+        </div>
+
+        <div class="col-lg-3 col-md-6 col-sm-6">
+          <label class="form-label small fw-semibold text-secondary mb-1">Ngày kiểm</label>
+          <div class="d-flex gap-1">
+            <input type="date" name="tuNgay" class="form-control form-control-sm" value="<?= $h($filters['tuNgay'] ?? '') ?>" title="Từ ngày">
+            <input type="date" name="denNgay" class="form-control form-control-sm" value="<?= $h($filters['denNgay'] ?? '') ?>" title="Đến ngày">
+          </div>
+        </div>
+
+        <div class="col-lg-2 col-md-4 col-sm-6 d-flex gap-1">
+          <button type="submit" class="btn btn-primary btn-sm flex-fill" style="background-color: #1d4ed8; border-color: #1d4ed8;">
+            <i class="bi bi-search me-1"></i>Lọc
+          </button>
+          <a href="?route=kiem-dinh-qc/index" class="btn btn-outline-secondary btn-sm" title="Đặt lại">
+            <i class="bi bi-arrow-counterclockwise"></i>
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Danh sách kiểm định QA/QC -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+      <div>
+        <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-table me-1"></i>Danh sách kiểm định QA/QC</span>
+        <span class="badge rounded-pill bg-light text-secondary border ms-2"><?= (int)($pagination['totalRecords'] ?? count($items)) ?> phiếu</span>
+      </div>
+      <button type="button" class="btn btn-outline-success btn-sm" style="color: #15803d; border-color: #15803d;" onclick="exportQcExcel()">
+        <i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel
+      </button>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle mb-0 small" id="qcTable">
+          <thead class="table-light fw-bold text-secondary">
+            <tr>
+              <th>Mã chứng từ</th>
+              <th>Loại nghiệp vụ</th>
+              <th class="text-center">Trạng thái / Kết luận QC</th>
+              <th class="text-center" style="width: 90px;">Lần kiểm</th>
+              <th>Người kiểm định</th>
+              <th style="width: 145px;">Ngày kiểm</th>
+              <th class="text-end" style="width: 120px;">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php if (empty($items)): ?>
+              <tr><td colspan="7" class="text-center text-muted py-4">Không có phiếu kiểm định QA/QC phù hợp điều kiện tra cứu.</td></tr>
+            <?php else: foreach ($items as $d):
+              $loaiText = $kindLabels[$d['loai'] ?? ''] ?? ($d['loai'] ?? '');
+              [$stLabel, $stBadge] = $statusMap[$d['ketQuaQC'] ?? ''] ?? [($d['ketQuaQC'] ?? ''), 'bg-secondary'];
+              $isPending = ($d['ketQuaQC'] ?? '') === 'CHO_KIEM';
+              $inspectUrl = '?route=kiem-dinh-qc/inspect&kind=' . rawurlencode((string) ($d['loai'] ?? '')) . '&id=' . rawurlencode((string) ($d['id'] ?? ''));
+              $inspector = !empty($d['tenNhanVienQC']) ? $d['tenNhanVienQC'] : (!empty($d['maNhanVienQC']) ? $d['maNhanVienQC'] : '—');
+              $ngayKiem = !empty($d['ngayKiemTra']) ? date('d/m/Y H:i', strtotime((string) $d['ngayKiemTra'])) : '—';
+            ?>
+              <tr>
+                <td>
+                  <a href="<?= $h($inspectUrl) ?>" class="fw-semibold text-primary text-decoration-none">
+                    <?= $h($d['id']) ?>
+                  </a>
+                  <?php if (!empty($d['maPhieuQC'])): ?>
+                    <div class="text-muted"><?= $h($d['maPhieuQC']) ?></div>
+                  <?php endif; ?>
+                </td>
+                <td><?= $h($loaiText) ?></td>
+                <td class="text-center"><span class="badge <?= $stBadge ?>"><?= $h($stLabel) ?></span></td>
+                <td class="text-center"><?= $h($d['lanKiem'] ?? '1') ?></td>
+                <td><?= $h($inspector) ?></td>
+                <td><?= $h($ngayKiem) ?></td>
+                <td class="text-end text-nowrap">
+                  <?php if ($isPending && !empty($canWrite)): ?>
+                    <a class="btn btn-sm btn-primary" href="<?= $h($inspectUrl) ?>">Kiểm định</a>
+                  <?php else: ?>
+                    <a class="btn btn-sm btn-outline-secondary" href="<?= $h($inspectUrl) ?>">
+                      <i class="bi bi-eye me-1"></i>Xem
+                    </a>
+                  <?php endif; ?>
+                </td>
+              </tr>
+            <?php endforeach; endif; ?>
+          </tbody>
+        </table>
+      </div>
+      <?php \App\Helpers\PaginationHelper::render($pagination ?? []); ?>
+    </div>
+  </div>
 </div>
+
+<script>
+function exportQcExcel() {
+  const u = new URL(window.location.href);
+  u.searchParams.set('export', '1');
+  u.searchParams.delete('page');
+  window.location.href = u.toString();
+}
+</script>

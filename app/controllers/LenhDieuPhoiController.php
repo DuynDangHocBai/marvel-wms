@@ -4,14 +4,12 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Auth;
-use App\Core\Csrf;
 use App\Core\Flash;
 use App\Repositories\DieuPhoiRepository;
 
 /**
- * Controller: Lệnh điều phối được giao (Dành riêng cho NVK và QLK giám sát)
- * Quyền GHI: NVK (xác nhận nhận lệnh)
- * Quyền XEM: NVK, QLK
+ * Controller: Lệnh điều phối được giao (UC 2.5.3 / NVK nhận lệnh & xác nhận nhập kho)
+ * Quyền GHI: NVK | Quyền XEM: NVK, QLK, BGD, QTV
  */
 class LenhDieuPhoiController extends Controller
 {
@@ -32,18 +30,30 @@ class LenhDieuPhoiController extends Controller
 
         $currentUser = Auth::user();
         $userRole = Auth::role();
-        $trangThai = $this->get('trangThai', '');
+        $trangThai = trim((string)$this->get('trangThai', ''));
+        $keyword = trim((string)$this->get('keyword', ''));
 
-        // NVK chỉ xem lệnh giao cho chính mình; QLK xem được toàn bộ
+        // NVK chỉ xem lệnh giao cho chính mình; QLK/BGD/QTV xem được toàn bộ
         $workerId = ($userRole === 'NVK') ? ($currentUser['maNhanVien'] ?? '__KHONG_CO_NV__') : null;
 
-        $orders = $this->repo->getAssignedOrdersForWorker($workerId, ['trangThai' => $trangThai]);
-        $canConfirm = Auth::can(self::MODULE, 'confirm');
+        $allOrders = $this->repo->getAssignedOrdersForWorker($workerId, ['trangThai' => $trangThai]);
+        if ($keyword !== '') {
+            $kwLower = mb_strtolower($keyword, 'UTF-8');
+            $allOrders = array_values(array_filter($allOrders, static function ($o) use ($kwLower) {
+                $ldp = mb_strtolower((string)($o['maLenhDieuPhoi'] ?? ''), 'UTF-8');
+                $pn  = mb_strtolower((string)($o['maPhieuNhap'] ?? ''), 'UTF-8');
+                return str_contains($ldp, $kwLower) || str_contains($pn, $kwLower);
+            }));
+        }
+        $paged = \App\Helpers\PaginationHelper::paginateArray($allOrders);
+        $canConfirm = ($userRole === 'NVK') && Auth::can(self::MODULE, 'confirm');
 
         $this->render('lenh_dieu_phoi/index', [
             'pageTitle' => 'Lệnh điều phối được giao',
-            'orders' => $orders,
+            'orders' => $paged['items'],
+            'pagination' => $paged['pagination'],
             'trangThai' => $trangThai,
+            'keyword' => $keyword,
             'userRole' => $userRole,
             'currentUser' => $currentUser,
             'canConfirm' => $canConfirm,
@@ -78,7 +88,9 @@ class LenhDieuPhoiController extends Controller
             $this->redirect('?route=lenh-dieu-phoi/index');
             return;
         }
-        $canConfirm = Auth::can(self::MODULE, 'confirm');
+        $canConfirm = (Auth::role() === 'NVK')
+            && Auth::can(self::MODULE, 'confirm')
+            && (($order['maNhanVienThucHien'] ?? '') === ($currentUser['maNhanVien'] ?? ''));
 
         $this->render('lenh_dieu_phoi/detail_modal', [
             'pageTitle' => "Chi tiết lệnh điều phối {$id}",
@@ -93,6 +105,11 @@ class LenhDieuPhoiController extends Controller
     public function confirm(): void
     {
         Auth::requirePermission(self::MODULE, 'confirm');
+        if (Auth::role() !== 'NVK') {
+            Flash::error('Chỉ nhân viên kho được giao mới có quyền nhận lệnh và xác nhận xếp kho.');
+            $this->redirect('?route=lenh-dieu-phoi/index');
+            return;
+        }
 
         if (!$this->isPost() || !$this->validateCsrf()) {
             $this->redirect('?route=lenh-dieu-phoi/index');
@@ -115,7 +132,7 @@ class LenhDieuPhoiController extends Controller
         );
 
         if ($ok) {
-            Flash::success("Đã xác nhận nhận lệnh điều phối <strong>{$id}</strong>. Trạng thái đã chuyển sang Đang thực hiện.");
+            Flash::success("Đã xác nhận nhận lệnh điều phối {$id}.");
         } else {
             Flash::warning("Lệnh {$id} không ở trạng thái Chờ thực hiện hoặc đã được xác nhận trước đó.");
         }
@@ -126,6 +143,11 @@ class LenhDieuPhoiController extends Controller
     public function receive(): void
     {
         Auth::requirePermission(self::MODULE, 'receive');
+        if (Auth::role() !== 'NVK') {
+            Flash::error('Chỉ nhân viên kho được giao mới có quyền nhận lệnh và xác nhận xếp kho.');
+            $this->redirect('?route=lenh-dieu-phoi/index');
+            return;
+        }
         if (!$this->isPost() || !$this->validateCsrf()) {
             $this->redirect('?route=lenh-dieu-phoi/index');
             return;

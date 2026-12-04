@@ -13,11 +13,11 @@
         <div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-1 small">
-                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Xử lý hàng lỗi</li>
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kiểm định &amp; Xử lý</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Đề xuất xử lý hàng lỗi</li>
                 </ol>
             </nav>
-            <h4 class="mb-0 fw-bold text-dark">Đề xuất xử lý hàng lỗi hỏng</h4>
+            <h4 class="mb-0 fw-bold text-dark">Đề xuất xử lý hàng lỗi</h4>
             <small class="text-muted">Quản lý phương án xử lý hàng lỗi bao bì, hỏng chất lượng hoặc cận date lưu kho</small>
         </div>
         <div>
@@ -32,18 +32,18 @@
     <!-- BỘ LỌC TÌM KIẾM -->
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom">
-            <span class="fw-bold text-primary small"><i class="bi bi-funnel me-1"></i> ĐIỀU KIỆN TRA CỨU</span>
+            <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-funnel me-1" style="color: #1d4ed8;"></i> Điều kiện tra cứu</span>
         </div>
         <div class="card-body p-3">
             <form method="GET" action="" class="row g-2 align-items-end">
                 <input type="hidden" name="route" value="hang-loi/index">
 
-                <div class="col-md-3 col-sm-6">
+                <div class="col-lg-3 col-md-6">
                     <label class="form-label small fw-semibold text-secondary mb-1">Mã đề xuất / Lý do</label>
                     <input type="text" name="keyword" class="form-control form-control-sm" placeholder="Nhập mã DXLH, lý do..." value="<?= htmlspecialchars($filters['keyword'] ?? '') ?>">
                 </div>
 
-                <div class="col-md-3 col-sm-6">
+                <div class="col-lg-2 col-md-6">
                     <label class="form-label small fw-semibold text-secondary mb-1">Phương án xử lý</label>
                     <select name="phuongAn" class="form-select form-select-sm">
                         <option value="">-- Tất cả phương án --</option>
@@ -52,7 +52,7 @@
                     </select>
                 </div>
 
-                <div class="col-md-2 col-sm-6">
+                <div class="col-lg-2 col-md-4">
                     <label class="form-label small fw-semibold text-secondary mb-1">Trạng thái đề xuất</label>
                     <select name="trangThai" class="form-select form-select-sm">
                         <option value="">-- Tất cả trạng thái --</option>
@@ -64,17 +64,17 @@
                     </select>
                 </div>
 
-                <div class="col-md-2 col-sm-6">
+                <div class="col-lg-3 col-md-5">
                     <label class="form-label small fw-semibold text-secondary mb-1">Khoảng ngày lập</label>
                     <div class="d-flex gap-1">
-                        <input type="date" name="tuNgay" class="form-control form-control-sm" value="<?= htmlspecialchars($filters['tuNgay'] ?? '') ?>" title="Từ ngày">
-                        <input type="date" name="denNgay" class="form-control form-control-sm" value="<?= htmlspecialchars($filters['denNgay'] ?? '') ?>" title="Đến ngày">
+                        <input type="date" name="tuNgay" class="form-control form-control-sm" style="min-width: 0;" value="<?= htmlspecialchars($filters['tuNgay'] ?? '') ?>" title="Từ ngày">
+                        <input type="date" name="denNgay" class="form-control form-control-sm" style="min-width: 0;" value="<?= htmlspecialchars($filters['denNgay'] ?? '') ?>" title="Đến ngày">
                     </div>
                 </div>
 
-                <div class="col-md-2 col-sm-6 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-search me-1"></i> Lọc</button>
-                    <a href="?route=hang-loi/index" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-counterclockwise"></i></a>
+                <div class="col-lg-2 col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-fill" style="background-color: #1d4ed8; border-color: #1d4ed8;"><i class="bi bi-search me-1"></i> Lọc</button>
+                    <a href="?route=hang-loi/index" class="btn btn-outline-secondary btn-sm" title="Đặt lại bộ lọc"><i class="bi bi-arrow-counterclockwise"></i></a>
                 </div>
             </form>
         </div>
@@ -84,15 +84,12 @@
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
             <div>
-                <span class="fw-bold text-dark small"><i class="bi bi-table me-1"></i> DANH SÁCH ĐỀ XUẤT</span>
-                <span class="badge bg-primary ms-2"><?= count($items) ?> đề xuất</span>
+                <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-table me-1"></i> Danh sách đề xuất xử lý hàng lỗi</span>
+                <span class="badge rounded-pill bg-light text-secondary border ms-2"><?= (int)($pagination['totalRecords'] ?? count($items)) ?> đề xuất</span>
             </div>
             <div class="d-flex gap-1">
-                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="alert('Tính năng Xuất Excel đang phát triển')">
+                <button type="button" class="btn btn-sm text-white" style="background-color: #15803d; border-color: #15803d;" onclick="exportHangLoiCsv()">
                     <i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel
-                </button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
-                    <i class="bi bi-printer me-1"></i> In
                 </button>
             </div>
         </div>
@@ -143,7 +140,7 @@
                                         </div>
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge bg-secondary"><?= (int)$item['soMatHang'] ?> SKU</span>
+                                        <span class="badge rounded-pill bg-light text-dark border"><?= (int)$item['soMatHang'] ?> SKU</span>
                                     </td>
                                     <td class="text-end fw-bold text-danger">
                                         <?= formatSo((float)$item['tongGiaTri'], true) ?>
@@ -179,7 +176,7 @@
                                     </td>
                                     <td class="text-center">
                                         <a href="?route=hang-loi/detail&id=<?= urlencode($item['maDeXuat']) ?>" class="btn btn-outline-primary btn-sm py-1 px-2" title="Xem chi tiết">
-                                            <i class="bi bi-eye me-1"></i> Chi tiết
+                                            <i class="bi bi-eye me-1"></i> Xem
                                         </a>
                                     </td>
                                 </tr>
@@ -188,6 +185,16 @@
                     </tbody>
                 </table>
             </div>
+            <?php \App\Helpers\PaginationHelper::render($pagination ?? []); ?>
         </div>
     </div>
 </div>
+
+<script>
+function exportHangLoiCsv() {
+    const u = new URL(window.location.href);
+    u.searchParams.set('export', '1');
+    u.searchParams.delete('page');
+    window.location.href = u.toString();
+}
+</script>

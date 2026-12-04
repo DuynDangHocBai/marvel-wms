@@ -107,8 +107,8 @@ try {
     assertTest(!$evalAlt51['valid'] && in_array(Messages::DP_ALT_5_1_NO_WH, $evalAlt51['errors']),
         "Đúng thông báo Alt 5.1 khi kho không tồn tại: " . Messages::DP_ALT_5_1_NO_WH, $passed, $failed);
 
-    // Alt 10.1: Không có vị trí lưu trữ phù hợp (K005 là kho thành phẩm, không có ô chứa NVL)
-    $evalAlt101 = $service->suggestPositions('YCN26100002', 'K005');
+    // Alt 10.1: Không có vị trí lưu trữ phù hợp (K_NVL05 là kho thành phẩm, không có ô chứa NVL)
+    $evalAlt101 = $service->suggestPositions('YCN26100002', 'K_NVL05');
     assertTest(!$evalAlt101['valid'] && in_array(Messages::DP_ALT_10_1_NO_BIN, $evalAlt101['errors']),
         "Đúng thông báo Alt 10.1: " . Messages::DP_ALT_10_1_NO_BIN, $passed, $failed);
 
@@ -116,7 +116,7 @@ try {
     $invalidLines = [
         ['maLo' => 'LO_NVL002_02', 'maSKU' => 'NVL002', 'maViTri' => 'VT000008', 'soLuongDieuPhoi' => 60.0],
     ];
-    $evalAlt121 = $service->validateDispatchPlan('YCN26100009', 'K002', $invalidLines, 'NV0001');
+    $evalAlt121 = $service->validateDispatchPlan('YCN26100009', 'K_NVL02', $invalidLines, 'NV0001');
     assertTest(!$evalAlt121['valid'] && in_array(Messages::DP_ALT_12_1_BIN_UNSUITABLE, $evalAlt121['errors']),
         "Đúng thông báo Alt 12.1: " . Messages::DP_ALT_12_1_BIN_UNSUITABLE, $passed, $failed);
 
@@ -124,8 +124,8 @@ try {
     // 6. Kiểm tra Case YCN26100005: Loại bỏ vị trí bảo trì
     // -------------------------------------------------------------
     echo "\n6. Kiểm tra vị trí lưu kho & loại bỏ vị trí bảo trì:\n";
-    $availPositionsK004 = $repo->getAvailablePositionsForWarehouse('K004');
-    $maintPos = array_filter($availPositionsK004, fn($p) => $p['trangThai'] === 'BAO_TRI');
+    $availPositionsK_NVL04 = $repo->getAvailablePositionsForWarehouse('K_NVL04');
+    $maintPos = array_filter($availPositionsK_NVL04, fn($p) => $p['trangThai'] === 'BAO_TRI');
     assertTest(empty($maintPos), "Vị trí trạng thái BAO_TRI bị loại bỏ khỏi danh sách lựa chọn", $passed, $failed);
 
     // -------------------------------------------------------------

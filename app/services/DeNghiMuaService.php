@@ -5,6 +5,9 @@ namespace App\Services;
 use App\Config\Messages;
 use App\Repositories\DeNghiMuaRepository;
 
+/**
+ * Service xử lý nghiệp vụ Lập & Kiểm tra Đề nghị mua nguyên vật liệu (UC 2.3.3).
+ */
 class DeNghiMuaService
 {
     private DeNghiMuaRepository $repo;

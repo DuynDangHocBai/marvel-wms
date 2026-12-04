@@ -18,9 +18,9 @@ class LenhSanXuatService
     }
 
     /**
-     * Xác định nhu cầu nguyên vật liệu theo BOM và đối chiếu tồn khả dụng (vw_ton_kho_kha_dung).
+     * Xác định nhu cầu nguyên vật liệu theo BOM và đối chiếu tồn khả dụng (tại kho NVL chọn xuất hoặc toàn nhà máy, BR-06).
      */
-    public function calculateNVLNeeds(array $itemsToProduce): array
+    public function calculateNVLNeeds(array $itemsToProduce, string $maKhoNVL = ''): array
     {
         $bomTotal = [];
 
@@ -57,7 +57,7 @@ class LenhSanXuatService
 
         foreach ($bomTotal as $nvlSku => $data) {
             $canCap = round($data['soLuongCanCap'], 3);
-            $tonKhaDung = round($this->repo->getTonKhaDung($nvlSku), 3);
+            $tonKhaDung = round($this->repo->getTonKhaDung($nvlSku, $maKhoNVL), 3);
 
             if ($canCap <= $tonKhaDung) {
                 $trangThai = 'DU';
@@ -103,39 +103,60 @@ class LenhSanXuatService
     }
 
     /**
-     * Kiểm tra tính hợp lệ của dữ liệu form tạo lệnh sản xuất.
+     * Kiểm tra tính hợp lệ của dữ liệu form tạo lệnh sản xuất (hỗ trợ gom nhiều KHSX & 1 Xưởng = 1 SKU).
      */
     public function validateOrderForm(array $formData): array
     {
         $errors = [];
-        $maKeHoach = trim((string)($formData['maKeHoach'] ?? ''));
+        $maKeHoachList = $formData['maKeHoachList'] ?? [];
+        if (empty($maKeHoachList) && !empty($formData['maKeHoach'])) {
+            $maKeHoachList = [$formData['maKeHoach']];
+        }
+        $maKeHoachList = array_values(array_unique(array_filter(array_map('trim', (array)$maKeHoachList))));
 
-        if (empty($maKeHoach)) {
-            $errors[] = 'Vui lòng chọn kế hoạch sản xuất.';
+        if (empty($maKeHoachList)) {
+            $errors[] = 'Vui lòng chọn ít nhất một kế hoạch sản xuất.';
             return ['valid' => false, 'errors' => $errors, 'items' => []];
         }
 
-        $plan = $this->repo->getPlanDetail($maKeHoach);
-        if (!$plan || $plan['trangThai'] !== 'DA_DUYET') {
-            $errors[] = 'Kế hoạch sản xuất không tồn tại hoặc chưa được Ban Giám Đốc phê duyệt.';
+        $groupedData = $this->repo->getGroupedPlanItems($maKeHoachList);
+        $plans = $groupedData['plans'];
+
+        if (count($plans) !== count($maKeHoachList)) {
+            $errors[] = 'Một hoặc nhiều kế hoạch sản xuất không tồn tại.';
+            return ['valid' => false, 'errors' => $errors, 'items' => []];
+        }
+
+        foreach ($plans as $plan) {
+            if ($plan['trangThai'] !== 'DA_DUYET') {
+                $errors[] = "Kế hoạch sản xuất {$plan['maKeHoach']} chưa được Ban Giám Đốc phê duyệt.";
+            }
+        }
+        if (!empty($errors)) {
             return ['valid' => false, 'errors' => $errors, 'items' => []];
         }
 
         $planRemainMap = [];
-        foreach ($plan['chiTiet'] as $ct) {
-            $planRemainMap[$ct['maSKU']] = (float)$ct['soLuongConLai'];
+        foreach ($groupedData['groupedItems'] as $gItem) {
+            $planRemainMap[$gItem['maSKU']] = (float)$gItem['tongConLai'];
         }
 
         $rawItems = $formData['items'] ?? [];
         if (!is_array($rawItems) || empty($rawItems)) {
-            $errors[] = 'Vui lòng nhập ít nhất một sản phẩm cần giao lệnh sản xuất.';
+            $errors[] = 'Vui lòng chọn sản phẩm và nhập số lượng cần giao lệnh sản xuất.';
+            return ['valid' => false, 'errors' => $errors, 'items' => []];
+        }
+
+        if (count($rawItems) > 1) {
+            $errors[] = 'Mỗi lệnh sản xuất chỉ được phát hành cho 1 mặt hàng thành phẩm tại 1 xưởng chuyên trách (1-1).';
             return ['valid' => false, 'errors' => $errors, 'items' => []];
         }
 
         $validItems = [];
+        $resolvedWorkshop = null;
 
         foreach ($rawItems as $it) {
-            $sku = $it['maSKU'] ?? '';
+            $sku = trim((string)($it['maSKU'] ?? ''));
             $qty = (float)($it['soLuongGiao'] ?? 0);
 
             if ($qty <= 0) {
@@ -143,8 +164,15 @@ class LenhSanXuatService
                 continue;
             }
 
+            $dedicated = $this->repo->getDedicatedWorkshopForSku($sku);
+            if (!$dedicated) {
+                $errors[] = "Thành phẩm {$sku} chưa được cấu hình xưởng chuyên trách đang hoạt động.";
+                continue;
+            }
+            $resolvedWorkshop = $dedicated;
+
             $maxAvail = $planRemainMap[$sku] ?? 0.0;
-            if ($qty > $maxAvail) {
+            if ($qty > $maxAvail + 0.0001) {
                 $errors[] = "Số lượng nhập vượt quá hạn mức còn lại của kế hoạch sản xuất (Tối đa: {$maxAvail})";
                 continue;
             }
@@ -156,9 +184,11 @@ class LenhSanXuatService
         }
 
         return [
-            'valid'  => (count($errors) === 0),
-            'errors' => $errors,
-            'items'  => $validItems,
+            'valid'            => (count($errors) === 0),
+            'errors'           => $errors,
+            'items'            => $validItems,
+            'dedicatedXuong'   => $resolvedWorkshop,
+            'maKeHoachList'    => $maKeHoachList,
         ];
     }
 }

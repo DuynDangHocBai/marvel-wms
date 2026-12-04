@@ -16,11 +16,13 @@ class YeuCauNhapController extends Controller
 {
     private const MODULE = 'yeu-cau-nhap';
 
-    /** Trạng thái hợp lệ của đơn yêu cầu nhập (phieu_nhap_kho.trangThai) */
+    /** Trạng thái hiển thị & lọc của Phiếu nhập kho */
     public const TRANG_THAI = [
+        'CHO_QC'        => 'Chờ kiểm định QC',
         'CHO_DIEU_PHOI' => 'Chờ điều phối',
         'DA_DIEU_PHOI'  => 'Đã điều phối',
-        'DA_NHAP'       => 'Đã nhập kho',
+        'DA_NHAP'       => 'Hoàn thành',
+        'KHONG_DAT'     => 'Không đạt QC',
         'HUY'           => 'Đã hủy',
     ];
 
@@ -63,20 +65,78 @@ class YeuCauNhapController extends Controller
             }
         }
 
+        if ($this->get('export') === '1') {
+            $rows = [];
+            foreach ($items as $it) {
+                $rows[] = [
+                    $it['maPhieuNhap'] ?? '',
+                    !empty($it['ngayLap']) ? date('d/m/Y H:i', strtotime($it['ngayLap'])) : '',
+                    $it['tenKho'] ?? ($it['maKho'] ?? ''),
+                    $it['tenNguoiLap'] ?? ($it['maNhanVienLap'] ?? ''),
+                    $it['tenNhaCungCap'] ?? '',
+                    $it['tongSoLuong'] ?? 0,
+                    self::TRANG_THAI[$it['trangThai'] ?? ''] ?? ($it['trangThai'] ?? ''),
+                ];
+            }
+            \App\Helpers\PaginationHelper::exportCsv(
+                'phieu_nhap_kho_' . date('Ymd_His') . '.csv',
+                ['Mã phiếu nhập', 'Ngày lập', 'Kho tiếp nhận', 'Người lập', 'Nhà cung cấp', 'Tổng SL', 'Trạng thái'],
+                $rows
+            );
+        }
+
+        $paged = \App\Helpers\PaginationHelper::paginateArray($items);
+
         $this->render('yeu_cau_nhap/index', [
-            'pageTitle'   => 'Tìm kiếm đơn yêu cầu nhập kho',
-            'items'       => $items,
-            'filters'     => $filters,
-            'hasError'    => !empty($errors),
-            'daTimKiem'   => $daTimKiem,
-            'warehouses'  => $this->repo->getWarehouses(),
-            'requesters'  => $this->repo->getRequesters(),
+            'pageTitle'     => 'Phiếu nhập kho',
+            'items'         => $paged['items'],
+            'pagination'    => $paged['pagination'],
+            'filters'       => $filters,
+            'hasError'      => !empty($errors),
+            'daTimKiem'     => $daTimKiem,
+            'warehouses'    => $this->repo->getWarehouses(),
+            'requesters'    => $this->repo->getRequesters(),
             'trangThaiList' => self::TRANG_THAI,
+            'canCreate'     => Auth::can(self::MODULE, 'create') && in_array(Auth::role(), ['LKH', 'QLK', 'QTV'], true),
+            'isPlanRole'    => Auth::role() === 'LKH',
         ]);
     }
 
+    public function create(): void
+    {
+        Auth::requirePermission(self::MODULE, 'create');
+        Auth::requireRole(['LKH', 'QLK', 'QTV']);
+        $dndpRepo = new \App\Repositories\DeNghiDieuPhoiRepository();
+        $catalogs = $dndpRepo->catalogs();
+
+        if ($this->isPost()) {
+            if (!$this->validateCsrf()) {
+                $this->redirect('?route=yeu-cau-nhap/create');
+                return;
+            }
+            try {
+                $u = Auth::user();
+                $id = $this->repo->createInboundReceipt($this->post(), (string) ($u['maNhanVien'] ?? ''));
+                Flash::success("Đã lập phiếu nhập kho {$id} và gửi sang bộ phận QA/QC kiểm định.");
+                $this->redirect('?route=yeu-cau-nhap/detail&id=' . urlencode($id));
+                return;
+            } catch (\DomainException|\InvalidArgumentException $e) {
+                Flash::error($e->getMessage());
+            } catch (\Throwable $e) {
+                error_log('Lập phiếu nhập kho: ' . $e->getMessage());
+                Flash::error('Không thể lưu phiếu nhập kho. Vui lòng thử lại.');
+            }
+        }
+
+        $this->render('yeu_cau_nhap/create', array_merge($catalogs, [
+            'pageTitle'  => 'Lập phiếu nhập kho',
+            'old'        => $this->post(),
+            'isPlanRole' => Auth::role() === 'LKH',
+        ]));
+    }
+
     /**
-     * B7-B8: Hiển thị chi tiết đơn yêu cầu (thông tin chung + danh sách hàng hóa cần nhập).
+     * B7-B8: Hiển thị chi tiết phiếu nhập kho (thông tin chung + danh sách hàng hóa + thao tác hoàn tất).
      */
     public function detail(): void
     {
@@ -84,7 +144,7 @@ class YeuCauNhapController extends Controller
 
         $ma = trim((string)$this->get('id', ''));
         if ($ma === '') {
-            Flash::warning('Mã đơn yêu cầu nhập kho không hợp lệ.');
+            Flash::warning('Mã phiếu nhập kho không hợp lệ.');
             $this->redirect('?route=yeu-cau-nhap/index');
             return;
         }
@@ -96,11 +156,42 @@ class YeuCauNhapController extends Controller
             return;
         }
 
+        $allBins = $this->repo->getActiveBins();
+        $whBins = array_values(array_filter($allBins, static fn($b) => $b['maKho'] === $don['maKho']));
+
         $this->render('yeu_cau_nhap/detail', [
-            'pageTitle'     => "Chi tiết đơn yêu cầu nhập {$ma}",
+            'pageTitle'     => "Chi tiết phiếu nhập kho: {$ma}",
             'don'           => $don,
             'trangThaiList' => self::TRANG_THAI,
+            'whBins'        => $whBins,
+            'canDispatch'   => Auth::can('dieu-phoi', 'create') && Auth::role() === 'QLK',
+            'canComplete'   => Auth::can(self::MODULE, 'complete') && in_array(Auth::role(), ['NVK', 'QLK', 'QTV'], true),
+            'canQc'         => Auth::role() === 'QC',
+            'isPlanRole'    => Auth::role() === 'LKH',
         ]);
+    }
+
+    public function complete(): void
+    {
+        Auth::requirePermission(self::MODULE, 'complete');
+        Auth::requireRole(['NVK', 'QLK', 'QTV']);
+        if (!$this->isPost() || !$this->validateCsrf()) {
+            $this->redirect('?route=yeu-cau-nhap/index');
+            return;
+        }
+        $ma = trim((string) $this->post('maPhieuNhap', ''));
+        $bins = (array) $this->post('bins', []);
+        $u = Auth::user();
+        try {
+            $this->repo->completeInboundReceipt($ma, (string) ($u['maNhanVien'] ?? ''), $bins);
+            Flash::success("Hoàn tất nhập kho phiếu {$ma}. Tồn kho thực tế đã được cập nhật.");
+        } catch (\DomainException|\InvalidArgumentException $e) {
+            Flash::error($e->getMessage());
+        } catch (\Throwable $e) {
+            error_log('Hoàn tất nhập kho: ' . $e->getMessage());
+            Flash::error('Không thể hoàn tất nhập kho. Vui lòng thử lại.');
+        }
+        $this->redirect('?route=yeu-cau-nhap/detail&id=' . urlencode($ma));
     }
 
     /**
@@ -126,8 +217,9 @@ class YeuCauNhapController extends Controller
             $errors[] = 'Ngày bắt đầu không được lớn hơn ngày kết thúc.';
         }
 
-        if ($f['trangThai'] !== '' && !array_key_exists($f['trangThai'], self::TRANG_THAI)) {
-            $errors[] = 'Trạng thái đơn yêu cầu không hợp lệ.';
+        $allowedExtra = ['CHO_DIEU_PHOI', 'DA_DIEU_PHOI'];
+        if ($f['trangThai'] !== '' && !array_key_exists($f['trangThai'], self::TRANG_THAI) && !in_array($f['trangThai'], $allowedExtra, true)) {
+            $errors[] = 'Trạng thái phiếu nhập kho không hợp lệ.';
         }
 
         return $errors;

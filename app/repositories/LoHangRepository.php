@@ -58,6 +58,15 @@ class LoHangRepository
 
         $params = [];
 
+        if (!empty($filters['keyword'])) {
+            $sql .= " AND (l.maLo LIKE :kwMaLo OR l.soLo LIKE :kwSoLo OR m.maSKU LIKE :kwMaSKU OR m.tenHang LIKE :kwTenHang)";
+            $kw = '%' . trim($filters['keyword']) . '%';
+            $params['kwMaLo'] = $kw;
+            $params['kwSoLo'] = $kw;
+            $params['kwMaSKU'] = $kw;
+            $params['kwTenHang'] = $kw;
+        }
+
         if (!empty($filters['maLo'])) {
             $sql .= " AND (l.maLo LIKE :maLo OR l.soLo LIKE :soLo)";
             $keyword = '%' . trim($filters['maLo']) . '%';
@@ -96,20 +105,54 @@ class LoHangRepository
             $params['trangThaiChatLuong'] = $filters['trangThaiChatLuong'];
         }
 
-        if (!empty($filters['trangThai'])) {
+        $trangThai = (string)($filters['trangThai'] ?? '');
+        if ($trangThai === 'SAP_HET_HAN') {
+            $sql .= " AND l.ngayHetHan IS NOT NULL AND l.ngayHetHan >= CURDATE() AND l.ngayHetHan <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)";
+        } elseif ($trangThai === 'HET_HAN') {
+            $sql .= " AND l.ngayHetHan IS NOT NULL AND l.ngayHetHan < CURDATE()";
+        } elseif ($trangThai !== '') {
             $sql .= " AND l.trangThai = :trangThai";
-            $params['trangThai'] = $filters['trangThai'];
+            $params['trangThai'] = $trangThai;
         }
 
-        if (($filters['nguonLo'] ?? '') === 'CO_PHIEU_NHAP') {
+        $nguonLo = (string)($filters['nguonLo'] ?? '');
+        if ($nguonLo === 'CO_PHIEU_NHAP') {
             $sql .= " AND EXISTS (
                 SELECT 1 FROM chi_tiet_phieu_nhap_kho ctpn
                 WHERE ctpn.maLo = l.maLo
             )";
-        } elseif (($filters['nguonLo'] ?? '') === 'CHUA_XAC_DINH') {
+        } elseif ($nguonLo === 'CHUA_XAC_DINH') {
             $sql .= " AND NOT EXISTS (
                 SELECT 1 FROM chi_tiet_phieu_nhap_kho ctpn
                 WHERE ctpn.maLo = l.maLo
+            )";
+        } elseif ($nguonLo === 'MUA_NCC') {
+            $sql .= " AND (
+                EXISTS (
+                    SELECT 1 FROM chi_tiet_phieu_nhap_kho ctpn
+                    JOIN phieu_nhap_kho pnk ON pnk.maPhieuNhap = ctpn.maPhieuNhap
+                    WHERE ctpn.maLo = l.maLo AND (pnk.maNCC IS NOT NULL OR pnk.maDonMua IS NOT NULL)
+                )
+                OR EXISTS (
+                    SELECT 1 FROM de_nghi_dieu_phoi_nhap d
+                    WHERE d.maLo = l.maLo AND d.loaiNguon = 'MUA_NVL'
+                )
+            )";
+        } elseif ($nguonLo === 'SAN_XUAT') {
+            $sql .= " AND (
+                EXISTS (
+                    SELECT 1 FROM de_nghi_dieu_phoi_nhap d
+                    WHERE d.maLo = l.maLo AND d.loaiNguon = 'SAN_XUAT'
+                )
+                OR (m.loaiHang = 'THANH_PHAM' AND l.trangThaiChatLuong NOT IN ('KHONG_DAT', 'CACH_LY'))
+            )";
+        } elseif ($nguonLo === 'TRA_VE') {
+            $sql .= " AND (
+                EXISTS (
+                    SELECT 1 FROM de_nghi_dieu_phoi_nhap d
+                    WHERE d.maLo = l.maLo AND d.loaiNguon = 'TRA_VE_LOI'
+                )
+                OR l.trangThaiChatLuong IN ('KHONG_DAT', 'CACH_LY')
             )";
         }
 
@@ -125,6 +168,15 @@ class LoHangRepository
         $stmt->execute($params);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Phiên bản phân trang của getAll() (COUNT(*) + LIMIT/OFFSET).
+     */
+    public function getAllPaginated(array $filters = [], int $perPage = 10): array
+    {
+        $all = $this->getAll($filters);
+        return \App\Helpers\PaginationHelper::paginateArray($all, $perPage);
     }
 
     /**

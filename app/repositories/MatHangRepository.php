@@ -77,6 +77,46 @@ class MatHangRepository
     }
 
     /**
+     * Phiên bản phân trang của getAll() (COUNT(*) + LIMIT/OFFSET).
+     */
+    public function getAllPaginated(?string $search = null, ?string $loaiHang = null, ?string $trangThai = null, ?string $nhomHang = null, int $perPage = 10): array
+    {
+        $sql = "SELECT m.maSKU, m.tenHang, m.loaiHang, m.nhomHang, m.donViTinh,
+                       m.quyCachDongGoi, m.giaNhap, m.giaBan, m.tonToiThieu, m.tonToiDa,
+                       m.coHanSuDung, m.soNgayCanhBaoHetHan, m.trangThai,
+                       COALESCE(SUM(t.soLuongThucTe), 0) AS tongTonKho
+                FROM mat_hang m
+                LEFT JOIN ton_kho t ON m.maSKU = t.maSKU
+                WHERE 1=1";
+        $params = [];
+
+        if (!empty($search)) {
+            $sql .= " AND (m.maSKU LIKE :search OR m.tenHang LIKE :searchTen)";
+            $params[':search'] = '%' . $search . '%';
+            $params[':searchTen'] = '%' . $search . '%';
+        }
+        if (!empty($loaiHang)) {
+            $sql .= " AND m.loaiHang = :loaiHang";
+            $params[':loaiHang'] = $loaiHang;
+        }
+        if (!empty($trangThai)) {
+            $sql .= " AND m.trangThai = :trangThai";
+            $params[':trangThai'] = $trangThai;
+        }
+        if (!empty($nhomHang)) {
+            $sql .= " AND m.nhomHang = :nhomHang";
+            $params[':nhomHang'] = $nhomHang;
+        }
+
+        $sql .= " GROUP BY m.maSKU, m.tenHang, m.loaiHang, m.nhomHang, m.donViTinh,
+                           m.quyCachDongGoi, m.giaNhap, m.giaBan, m.tonToiThieu, m.tonToiDa,
+                           m.coHanSuDung, m.soNgayCanhBaoHetHan, m.trangThai";
+        $sql .= " ORDER BY m.maSKU ASC";
+
+        return \App\Helpers\PaginationHelper::paginateSql($this->db, $sql, $params, $perPage);
+    }
+
+    /**
      * Lấy danh sách duy nhất các nhóm hàng từ CSDL (SELECT DISTINCT).
      *
      * @return array Danh sách tên nhóm hàng
@@ -86,6 +126,59 @@ class MatHangRepository
         $sql = "SELECT DISTINCT nhomHang FROM mat_hang WHERE nhomHang IS NOT NULL AND nhomHang != '' ORDER BY nhomHang ASC";
         $stmt = $this->db->query($sql);
         return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /**
+     * Danh mục nhóm hàng chuẩn theo phân loại (kết hợp CSDL + 24 nhóm hàng chuẩn).
+     */
+    public function getNhomHangCatalog(): array
+    {
+        $defaults = [
+            'NGUYEN_VAT_LIEU' => [
+                'Bơ & Chất béo', 'Bột các loại', 'Chất béo', 'Chất tạo ngọt',
+                'Gia vị', 'Hạt dinh dưỡng', 'Hương & Vị', 'Hương liệu',
+                'Phụ gia', 'Phụ gia kẹo', 'Sữa & Béo', 'Trứng tươi',
+            ],
+            'THANH_PHAM' => [
+                'Bánh bông lan', 'Bánh quy', 'Hộp quà tặng',
+                'Kẹo dẻo', 'Kẹo dừa', 'Kẹo sô-cô-la',
+            ],
+            'BAO_BI' => [
+                'Bao bì kim loại', 'Bao bì mềm', 'Hộp giấy',
+                'Khay nhựa', 'Màng co', 'Thùng carton',
+            ],
+        ];
+
+        $rows = $this->db->query(
+            "SELECT DISTINCT loaiHang, nhomHang
+             FROM mat_hang
+             WHERE nhomHang IS NOT NULL AND nhomHang != ''
+             ORDER BY nhomHang ASC"
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($rows as $r) {
+            $loai = (string)($r['loaiHang'] ?? '');
+            $nhom = trim((string)($r['nhomHang'] ?? ''));
+            if ($nhom === '') continue;
+            if (!isset($defaults[$loai])) {
+                $defaults[$loai] = [];
+            }
+            if (!in_array($nhom, $defaults[$loai], true)) {
+                $defaults[$loai][] = $nhom;
+            }
+        }
+
+        $all = [];
+        foreach ($defaults as $loai => $list) {
+            sort($list, SORT_LOCALE_STRING);
+            $defaults[$loai] = array_values(array_unique($list));
+            $all = array_merge($all, $defaults[$loai]);
+        }
+        $all = array_values(array_unique($all));
+        sort($all, SORT_LOCALE_STRING);
+        $defaults['ALL'] = $all;
+
+        return $defaults;
     }
 
     /**

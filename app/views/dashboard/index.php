@@ -1,193 +1,208 @@
 <?php
-use App\Core\View;
+use App\Repositories\GiaoDichKhoRepository;
 
-$hoTen = $user['hoTen'] ?? 'Nhân viên';
-$chucDanh = $user['chucDanh'] ?? '';
-$tenBoPhan = $user['tenBoPhan'] ?? '';
-$vaiTroName = match ($role) {
-    'QTV' => 'Quản trị viên hệ thống',
-    'QLK' => 'Quản lý kho',
-    'LKH' => 'Lập kế hoạch sản xuất',
-    'NVK' => 'Nhân viên kho',
-    'QC' => 'Kiểm soát chất lượng (KCS/QC)',
-    'BGD' => 'Ban Giám Đốc',
-    default => $role,
-};
+$kpis = $kpis ?? [];
+$recentMovements = $recentMovements ?? [];
+$fefoLots = $alerts['fefoLots'] ?? [];
+$lowItems = $alerts['lowItems'] ?? [];
 ?>
 
-<div class="kv-dashboard-wrap">
-    <!-- ====================================================================
-         1. KHU VỰC WELCOME (THẺ CARD NỀN TRẮNG, BO GÓC, ĐỔ BÓNG NHẸ)
-         ==================================================================== -->
-    <div class="kv-welcome-card">
-        <div class="kv-welcome-left">
-            <div class="kv-welcome-avatar">
-                <i class="bi bi-person-fill"></i>
-            </div>
-            <div>
-                <h1 class="kv-welcome-title">Xin chào, <?= htmlspecialchars($hoTen) ?>!</h1>
-                <p class="kv-welcome-subtitle">
-                    Chức danh: <strong><?= htmlspecialchars($chucDanh) ?></strong>
-                    <?php if (!empty($tenBoPhan)): ?>
-                        · Bộ phận: <strong><?= htmlspecialchars($tenBoPhan) ?></strong>
-                    <?php endif; ?>
-                    · Hệ thống Quản trị Kho Doanh nghiệp Marvel Sweet WMS
-                </p>
-            </div>
+<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Tổng quan</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Bảng điều khiển</li>
+                </ol>
+            </nav>
+            <h1 class="h4 mb-0 fw-bold text-dark">Tổng quan vận hành kho</h1>
         </div>
-
-        <div class="kv-welcome-badges">
-            <span class="badge bg-primary px-3 py-2" style="font-size: 12px; font-weight: 600; letter-spacing: 0.02em;">
-                <i class="bi bi-shield-lock me-1"></i> VAI TRÒ: <?= htmlspecialchars($role) ?>
-                (<?= htmlspecialchars($vaiTroName) ?>)
-            </span>
-            <span class="badge bg-light text-dark border px-3 py-2" style="font-size: 12px;">
-                <i class="bi bi-clock me-1 text-primary"></i> <?= date('d/m/Y') ?>
-            </span>
+        <div class="text-muted small">
+            <i class="bi bi-calendar3 me-1 text-primary"></i> <?= date('d/m/Y') ?>
         </div>
     </div>
 
-    <?php if (($workflowNotifications['errorCount'] ?? 0) > 0): ?>
-        <div class="alert alert-warning py-2 mb-3" role="alert">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i>
-            Một số bộ đếm nghiệp vụ đang lỗi truy vấn. Chưa thể kết luận các mục đó có 0 phiếu;
-            vui lòng kiểm tra nhật ký PHP/XAMPP.
-        </div>
-    <?php endif; ?>
-
-    <?php if (($workflowNotifications['total'] ?? 0) > 0): ?>
-        <div class="kv-tasks-summary" role="status">
-            <div><i class="bi bi-bell-fill" aria-hidden="true"></i>
-                <strong>Bạn có <?= (int) $workflowNotifications['total'] ?> công việc đang chờ</strong>
-                <span>trong <?= count($workflowNotifications['items']) ?> phân hệ.</span>
-            </div>
-            <a
-                href="<?= htmlspecialchars(reset($workflowNotifications['items'])['url'] ?? '?route=dashboard/index', ENT_QUOTES, 'UTF-8') ?>">
-                Xem công việc <i class="bi bi-arrow-right"></i>
+    <!-- HÀNG 4 THẺ CHỈ SỐ VẬN HÀNH THỰC TẾ -->
+    <div class="row g-3 mb-3">
+        <div class="col-lg-3 col-sm-6">
+            <a href="?route=products/index" class="card border-0 shadow-sm text-decoration-none h-100">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <span class="small fw-semibold text-secondary">Tổng mặt hàng &amp; Tồn kho</span>
+                        <i class="bi bi-box-seam text-primary fs-5"></i>
+                    </div>
+                    <div class="fs-5 fw-bold text-dark"><?= number_format((int)($kpis['skuActive'] ?? 0)) ?> SKU</div>
+                    <div class="small text-muted"><?= number_format((int)($kpis['lotsInStock'] ?? 0)) ?> lô hàng đang lưu kho</div>
+                </div>
             </a>
         </div>
-    <?php endif; ?>
 
-    <!-- ====================================================================
-         2. LƯỚI THỐNG KÊ (HỆ THỐNG CARDS XẾP LƯỚI 4 CỘT)
-         ==================================================================== -->
-    <div class="kv-kpi-grid">
-        <?php foreach ($kpiCards as $card): ?>
-            <?php
-            $tintClass = htmlspecialchars($card['tint'] ?? 'tint-blue');
-            $val = $card['value'] ?? 0;
-            $formattedVal = is_numeric($val) ? formatSo($val) : htmlspecialchars((string) $val);
-            ?>
-            <div class="kv-stat-card <?= $tintClass ?>">
-                <div>
-                    <div class="kv-stat-header">
-                        <span class="kv-stat-title"><?= htmlspecialchars($card['label']) ?></span>
-                        <div class="kv-stat-icon">
-                            <i class="bi <?= htmlspecialchars($card['icon'] ?? 'bi-bar-chart') ?>"></i>
-                        </div>
+        <div class="col-lg-3 col-sm-6">
+            <a href="?route=giao-dich-kho/index" class="card border-0 shadow-sm text-decoration-none h-100">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <span class="small fw-semibold text-secondary">Phiếu nhập / xuất tháng <?= date('m/Y') ?></span>
+                        <i class="bi bi-arrow-left-right text-success fs-5"></i>
                     </div>
+                    <div class="fs-5 fw-bold text-dark">
+                        <span class="text-primary"><?= (int)($kpis['pnkMonth'] ?? 0) ?></span> nhập /
+                        <span class="text-danger"><?= (int)($kpis['pxkMonth'] ?? 0) ?></span> xuất
+                    </div>
+                    <div class="small text-muted">Phiếu phát sinh trong tháng</div>
+                </div>
+            </a>
+        </div>
 
-                    <div class="kv-stat-value-row">
-                        <span class="kv-stat-number"><?= $formattedVal ?></span>
-                        <?php if (!empty($card['unit'])): ?>
-                            <span class="kv-stat-unit"><?= htmlspecialchars($card['unit']) ?></span>
+        <div class="col-lg-3 col-sm-6">
+            <a href="?route=tra-cuu-lo/index" class="card border-0 shadow-sm text-decoration-none h-100">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <span class="small fw-semibold text-secondary">Cảnh báo cận hạn (FEFO ≤ 30 ngày)</span>
+                        <i class="bi bi-hourglass-split text-warning fs-5"></i>
+                    </div>
+                    <div class="fs-5 fw-bold <?= ((int)($kpis['fefoExpiring'] ?? 0) > 0) ? 'text-warning' : 'text-dark' ?>">
+                        <?= (int)($kpis['fefoExpiring'] ?? 0) ?> lô
+                    </div>
+                    <div class="small text-muted">Cần ưu tiên xuất theo FEFO</div>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-lg-3 col-sm-6">
+            <a href="?route=products/index" class="card border-0 shadow-sm text-decoration-none h-100">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <span class="small fw-semibold text-secondary">Dưới tồn tối thiểu (Min)</span>
+                        <i class="bi bi-exclamation-triangle text-danger fs-5"></i>
+                    </div>
+                    <div class="fs-5 fw-bold <?= ((int)($kpis['lowStock'] ?? 0) > 0) ? 'text-danger' : 'text-dark' ?>">
+                        <?= (int)($kpis['lowStock'] ?? 0) ?> mặt hàng
+                    </div>
+                    <div class="small text-muted">Cần lập kế hoạch nhập bổ sung</div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- BỐ CỤC 2 CỘT TRỰC QUAN -->
+    <div class="row g-3">
+        <!-- CỘT TRÁI (60%): HOẠT ĐỘNG DỊCH CHUYỂN KHO GẦN NHẤT -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+                    <span class="fw-bold small" style="color: #1e293b;">
+                        <i class="bi bi-clock-history me-1" style="color: #1d4ed8;"></i> Hoạt động dịch chuyển kho gần nhất
+                    </span>
+                    <a href="?route=giao-dich-kho/index" class="small text-decoration-none fw-semibold">
+                        Xem tất cả <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-bordered align-middle mb-0" style="font-size: 12.5px;">
+                            <thead class="table-light text-secondary">
+                                <tr>
+                                    <th>Thời gian</th>
+                                    <th>Loại dịch chuyển</th>
+                                    <th>Chứng từ</th>
+                                    <th>Mặt hàng (SKU)</th>
+                                    <th>Kho / Vị trí</th>
+                                    <th class="text-end">Thay đổi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (empty($recentMovements)): ?>
+                                    <tr>
+                                        <td colspan="6" class="text-center py-4 text-muted">Chưa có giao dịch dịch chuyển kho nào.</td>
+                                    </tr>
+                                <?php else: ?>
+                                    <?php foreach ($recentMovements as $gd): ?>
+                                        <?php
+                                            $meta = GiaoDichKhoRepository::describeMovement($gd);
+                                            $delta = (float)($gd['soLuongThayDoi'] ?? 0);
+                                        ?>
+                                        <tr>
+                                            <td class="text-nowrap"><?= !empty($gd['ngayGiaoDich']) ? date('d/m/Y H:i', strtotime($gd['ngayGiaoDich'])) : '' ?></td>
+                                            <td><span class="badge bg-<?= $meta['loaiInfo']['badge'] ?>"><?= htmlspecialchars($meta['loaiInfo']['label']) ?></span></td>
+                                            <td class="fw-semibold text-primary"><?= htmlspecialchars($gd['maChungTu'] ?? '') ?></td>
+                                            <td>
+                                                <div class="fw-semibold"><?= htmlspecialchars($gd['maSKU'] ?? '') ?></div>
+                                                <small class="text-muted"><?= htmlspecialchars($gd['tenHang'] ?? '') ?></small>
+                                            </td>
+                                            <td>
+                                                <div><?= htmlspecialchars($gd['maKho'] ?? '') ?></div>
+                                                <small class="text-muted"><?= htmlspecialchars($gd['maViTri'] ?? '') ?></small>
+                                            </td>
+                                            <td class="text-end fw-bold <?= $delta >= 0 ? 'text-success' : 'text-danger' ?>">
+                                                <?= ($delta > 0 ? '+' : '') . formatSoLuong($delta, $gd['donViTinh'] ?? '') ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI (40%): CẢNH BÁO TỒN KHO & LÔ SẮP HẾT HẠN (FEFO) -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+                    <span class="fw-bold small" style="color: #1e293b;">
+                        <i class="bi bi-exclamation-diamond me-1 text-warning"></i> Cảnh báo tồn kho &amp; Lô sắp hết hạn (FEFO)
+                    </span>
+                    <a href="?route=tra-cuu-lo/index" class="small text-decoration-none fw-semibold">
+                        Xem tồn kho <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        <?php if (empty($fefoLots) && empty($lowItems)): ?>
+                            <div class="p-4 text-center text-muted small">Không có cảnh báo cận hạn hay thiếu tồn kho.</div>
+                        <?php else: ?>
+                            <?php foreach ($fefoLots as $lot): ?>
+                                <?php
+                                    $days = (int)($lot['soNgayConLai'] ?? 0);
+                                    $badgeClass = $days <= 7 ? 'bg-danger' : 'bg-warning text-dark';
+                                    $badgeText = $days < 0 ? 'Đã quá hạn' : ($days === 0 ? 'Hết hạn hôm nay' : "Còn {$days} ngày");
+                                ?>
+                                <div class="list-group-item py-2 px-3 d-flex justify-content-between align-items-center">
+                                    <div class="me-2">
+                                        <div class="fw-semibold small text-dark">
+                                            <?= htmlspecialchars($lot['maSKU']) ?> – <?= htmlspecialchars($lot['tenHang']) ?>
+                                        </div>
+                                        <div class="text-muted" style="font-size: 12px;">
+                                            Lô: <strong><?= htmlspecialchars($lot['soLo']) ?></strong> · Kho: <?= htmlspecialchars($lot['maKho']) ?> · Tồn: <?= formatSoLuong($lot['tonHienTai'], $lot['donViTinh'] ?? '') ?>
+                                        </div>
+                                    </div>
+                                    <div class="text-end text-nowrap">
+                                        <span class="badge <?= $badgeClass ?>"><?= htmlspecialchars($badgeText) ?></span>
+                                        <div class="text-muted" style="font-size: 11px;">HSD: <?= date('d/m/Y', strtotime($lot['ngayHetHan'])) ?></div>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+
+                            <?php foreach ($lowItems as $low): ?>
+                                <div class="list-group-item py-2 px-3 d-flex justify-content-between align-items-center bg-light">
+                                    <div class="me-2">
+                                        <div class="fw-semibold small text-dark">
+                                            <?= htmlspecialchars($low['maSKU']) ?> – <?= htmlspecialchars($low['tenHang']) ?>
+                                        </div>
+                                        <div class="text-muted" style="font-size: 12px;">
+                                            Tồn hiện tại: <strong class="text-danger"><?= formatSoLuong($low['tonHienTai'], $low['donViTinh'] ?? '') ?></strong> / Min: <?= formatSoLuong($low['tonToiThieu'], $low['donViTinh'] ?? '') ?>
+                                        </div>
+                                    </div>
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Dưới Min</span>
+                                </div>
+                            <?php endforeach; ?>
                         <?php endif; ?>
                     </div>
                 </div>
-
-                <?php if (!empty($card['desc'])): ?>
-                    <div class="kv-stat-desc mt-2">
-                        <?= htmlspecialchars($card['desc']) ?>
-                    </div>
-                <?php endif; ?>
             </div>
-        <?php endforeach; ?>
-    </div>
-
-    <!-- ====================================================================
-         3. THẺ CARD LỚN: CHỨC NĂNG ĐƯỢC PHÂN QUYỀN (DANH SÁCH RÕ RÀNG, THOÁNG MẮT)
-         ==================================================================== -->
-    <div class="kv-section-card">
-        <div class="kv-section-header">
-            <h2 class="kv-section-title">
-                <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
-                <span>Chức năng được phân quyền theo vai trò</span>
-            </h2>
-            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1"
-                style="font-size: 11.5px; font-weight: 600;">
-                <i class="bi bi-check-circle-fill me-1"></i> <?= count($shortcuts) ?> Chức năng khả dụng
-            </span>
-        </div>
-
-        <div class="kv-section-body">
-            <?php if (empty($shortcuts)): ?>
-                <div class="text-center py-4 text-muted">
-                    <i class="bi bi-shield-x text-muted" style="font-size: 32px; display: block; margin-bottom: 8px;"></i>
-                    Chưa có chức năng nào được cấp phép cho tài khoản này.
-                </div>
-            <?php else: ?>
-                <div class="kv-shortcuts-grid">
-                    <?php foreach ($shortcuts as $item): ?>
-                        <div class="kv-shortcut-item <?= !empty($item['alertCount']) ? 'kv-shortcut-attention' : '' ?>">
-                            <div>
-                                <div class="kv-shortcut-top">
-                                    <div class="kv-shortcut-icon">
-                                        <i class="bi <?= htmlspecialchars($item['icon'] ?? 'bi-app') ?>"></i>
-                                    </div>
-                                    <div class="kv-shortcut-flags">
-                                        <?php if (!empty($item['canWrite'])): ?>
-                                            <span class="badge bg-success text-white" style="font-size: 10px; font-weight: 600;">
-                                                Toàn quyền (Xem & Ghi)
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="badge bg-secondary text-white" style="font-size: 10px; font-weight: 500;">
-                                                Chỉ xem
-                                            </span>
-                                        <?php endif; ?>
-                                        <?php if (!empty($item['alertCount'])): ?>
-                                            <span class="kv-task-count"
-                                                title="<?= htmlspecialchars($item['alertLabel'], ENT_QUOTES, 'UTF-8') ?>"
-                                                aria-label="<?= (int) $item['alertCount'] ?> công việc đang chờ">
-                                                <?= (int) $item['alertCount'] > 99 ? '99+' : (int) $item['alertCount'] ?>
-                                            </span>
-                                        <?php endif; ?>
-                                    </div>
-                                </div>
-
-                                <h3 class="kv-shortcut-name"><?= htmlspecialchars($item['name']) ?></h3>
-                                <p class="kv-shortcut-desc"><?= htmlspecialchars($item['description']) ?></p>
-                                <?php if (!empty($item['alertCount'])): ?>
-                                    <p class="kv-task-hint"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
-                                        <?= htmlspecialchars($item['alertLabel'], ENT_QUOTES, 'UTF-8') ?>
-                                    </p>
-                                <?php endif; ?>
-                            </div>
-
-                            <div>
-                                <a href="<?= htmlspecialchars($item['url']) ?>" class="kv-shortcut-btn">
-                                    <span>Truy cập phân hệ</span>
-                                    <i class="bi bi-arrow-right"></i>
-                                </a>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </div>
-    </div>
-
-    <!-- ====================================================================
-         4. BANNER THÔNG TIN BẢO MẬT PHIÊN LÀM VIỆC (DƯỚI CÙNG)
-         ==================================================================== -->
-    <div class="kv-security-banner">
-        <div>
-            <i class="bi bi-shield-check text-primary me-1"></i>
-            <strong>Phiên làm việc bảo mật:</strong> Hệ thống tự động khóa/đăng xuất sau 15 phút không thao tác theo
-            tiêu chuẩn bảo mật NFR-04.
-        </div>
-        <div>
-            Địa chỉ IP: <code
-                class="text-dark bg-white border px-2 py-0.5 rounded"><?= htmlspecialchars($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1') ?></code>
         </div>
     </div>
 </div>

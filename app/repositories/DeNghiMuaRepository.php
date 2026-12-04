@@ -22,11 +22,20 @@ class DeNghiMuaRepository
      */
     public function getApprovedPlans(): array
     {
-        $sql = "SELECT kh.maKeHoach, kh.maXuong, xsx.tenXuong,
+        $sql = "SELECT kh.maKeHoach, kh.maXuong,
+                       COALESCE(
+                           NULLIF(GROUP_CONCAT(DISTINCT COALESCE(xsx_ct.tenXuong, xsx_mh.tenXuong) ORDER BY COALESCE(xsx_ct.tenXuong, xsx_mh.tenXuong) SEPARATOR ', '), ''),
+                           xsx_kh.tenXuong
+                       ) AS tenXuong,
                        kh.ngayLap, kh.ngayBatDau, kh.ngayHoanThanh, kh.trangThai, kh.ghiChu
                 FROM ke_hoach_san_xuat kh
-                LEFT JOIN xuong_san_xuat xsx ON kh.maXuong = xsx.maXuong
+                LEFT JOIN xuong_san_xuat xsx_kh ON kh.maXuong = xsx_kh.maXuong
+                LEFT JOIN chi_tiet_ke_hoach_san_xuat ct ON ct.maKeHoach = kh.maKeHoach
+                LEFT JOIN xuong_san_xuat xsx_ct ON ct.maXuong = xsx_ct.maXuong
+                LEFT JOIN xuong_san_xuat xsx_mh ON ct.maSKU = xsx_mh.maSKU
                 WHERE kh.trangThai = 'DA_DUYET'
+                GROUP BY kh.maKeHoach, kh.maXuong, xsx_kh.tenXuong,
+                         kh.ngayLap, kh.ngayBatDau, kh.ngayHoanThanh, kh.trangThai, kh.ghiChu
                 ORDER BY kh.ngayLap DESC, kh.maKeHoach DESC";
 
         $stmt = $this->db->query($sql);
@@ -38,11 +47,20 @@ class DeNghiMuaRepository
      */
     public function getPlanHeader(string $maKeHoach): ?array
     {
-        $sql = "SELECT kh.maKeHoach, kh.maXuong, xsx.tenXuong,
+        $sql = "SELECT kh.maKeHoach, kh.maXuong,
+                       COALESCE(
+                           NULLIF(GROUP_CONCAT(DISTINCT COALESCE(xsx_ct.tenXuong, xsx_mh.tenXuong) ORDER BY COALESCE(xsx_ct.tenXuong, xsx_mh.tenXuong) SEPARATOR ', '), ''),
+                           xsx_kh.tenXuong
+                       ) AS tenXuong,
                        kh.ngayLap, kh.ngayBatDau, kh.ngayHoanThanh, kh.trangThai, kh.ghiChu
                 FROM ke_hoach_san_xuat kh
-                LEFT JOIN xuong_san_xuat xsx ON kh.maXuong = xsx.maXuong
+                LEFT JOIN xuong_san_xuat xsx_kh ON kh.maXuong = xsx_kh.maXuong
+                LEFT JOIN chi_tiet_ke_hoach_san_xuat ct ON ct.maKeHoach = kh.maKeHoach
+                LEFT JOIN xuong_san_xuat xsx_ct ON ct.maXuong = xsx_ct.maXuong
+                LEFT JOIN xuong_san_xuat xsx_mh ON ct.maSKU = xsx_mh.maSKU
                 WHERE kh.maKeHoach = :id
+                GROUP BY kh.maKeHoach, kh.maXuong, xsx_kh.tenXuong,
+                         kh.ngayLap, kh.ngayBatDau, kh.ngayHoanThanh, kh.trangThai, kh.ghiChu
                 LIMIT 1";
 
         $stmt = $this->db->prepare($sql);
@@ -93,8 +111,12 @@ class DeNghiMuaRepository
 
         $params = [];
         if (!empty($filters['keyword'])) {
-            $sql .= " AND (dnm.maDeNghi LIKE :kw OR dnm.maKeHoach LIKE :kw OR nv.hoTen LIKE :kw OR dnm.lyDo LIKE :kw)";
-            $params['kw'] = '%' . trim($filters['keyword']) . '%';
+            $kw = '%' . trim($filters['keyword']) . '%';
+            $sql .= " AND (dnm.maDeNghi LIKE :kw1 OR dnm.maKeHoach LIKE :kw2 OR nv.hoTen LIKE :kw3 OR dnm.lyDo LIKE :kw4)";
+            $params['kw1'] = $kw;
+            $params['kw2'] = $kw;
+            $params['kw3'] = $kw;
+            $params['kw4'] = $kw;
         }
         if (!empty($filters['trangThai'])) {
             $sql .= " AND dnm.trangThai = :trangThai";
@@ -121,9 +143,11 @@ class DeNghiMuaRepository
     {
         $sql = "SELECT dnm.maDeNghi, dnm.maNhanVienLap, nv.hoTen AS tenNhanVienLap,
                        dnm.maKeHoach, dnm.ngayLap, dnm.ngayCanHang,
-                       dnm.trangThai, dnm.tongTienDuKien, dnm.lyDo
+                       dnm.trangThai, dnm.tongTienDuKien, dnm.lyDo,
+                       dnm.nguoiDuyet, nvDuyet.hoTen AS tenNguoiDuyet, dnm.ngayDuyet, dnm.lyDoTuChoi
                 FROM de_nghi_mua_nvl dnm
                 LEFT JOIN nhan_vien nv ON dnm.maNhanVienLap = nv.maNhanVien
+                LEFT JOIN nhan_vien nvDuyet ON dnm.nguoiDuyet = nvDuyet.maNhanVien
                 WHERE dnm.maDeNghi = :id
                 LIMIT 1";
 
@@ -537,21 +561,129 @@ class DeNghiMuaRepository
     }
 
     /**
+     * BGD phê duyệt đề nghị mua NVL (CHO_DUYET -> DA_DUYET).
+     */
+    public function approveProposal(string $maDeNghi, string $nguoiDuyet, ?string $maTaiKhoan = null): void
+    {
+        $wasInTx = $this->db->inTransaction();
+        if (!$wasInTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $stmt = $this->db->prepare("SELECT * FROM de_nghi_mua_nvl WHERE maDeNghi = :id FOR UPDATE");
+            $stmt->execute(['id' => $maDeNghi]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$row) {
+                throw new \RuntimeException("Không tìm thấy đề nghị mua {$maDeNghi}.");
+            }
+            if ($row['trangThai'] !== 'CHO_DUYET') {
+                throw new \RuntimeException("Đề nghị mua {$maDeNghi} đang ở trạng thái {$row['trangThai']}, không thể phê duyệt.");
+            }
+
+            $upd = $this->db->prepare(
+                "UPDATE de_nghi_mua_nvl
+                 SET trangThai = 'DA_DUYET',
+                     nguoiDuyet = :nguoiDuyet,
+                     ngayDuyet = NOW(),
+                     lyDoTuChoi = NULL
+                 WHERE maDeNghi = :id"
+            );
+            $upd->execute(['nguoiDuyet' => $nguoiDuyet, 'id' => $maDeNghi]);
+
+            $this->logActivity(
+                $maTaiKhoan,
+                'PHE_DUYET_DE_NGHI_MUA',
+                "Ban Giám Đốc phê duyệt đề nghị mua NVL {$maDeNghi}.",
+                ['trangThai' => $row['trangThai']],
+                ['trangThai' => 'DA_DUYET', 'nguoiDuyet' => $nguoiDuyet]
+            );
+
+            if (!$wasInTx) {
+                $this->db->commit();
+            }
+        } catch (\Throwable $e) {
+            if (!$wasInTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * BGD từ chối đề nghị mua NVL (CHO_DUYET -> TU_CHOI).
+     */
+    public function rejectProposal(string $maDeNghi, string $nguoiDuyet, string $lyDoTuChoi, ?string $maTaiKhoan = null): void
+    {
+        $lyDoTuChoi = trim($lyDoTuChoi);
+        if ($lyDoTuChoi === '') {
+            throw new \RuntimeException('Vui lòng nhập lý do từ chối đề nghị mua.');
+        }
+
+        $wasInTx = $this->db->inTransaction();
+        if (!$wasInTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $stmt = $this->db->prepare("SELECT * FROM de_nghi_mua_nvl WHERE maDeNghi = :id FOR UPDATE");
+            $stmt->execute(['id' => $maDeNghi]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$row) {
+                throw new \RuntimeException("Không tìm thấy đề nghị mua {$maDeNghi}.");
+            }
+            if ($row['trangThai'] !== 'CHO_DUYET') {
+                throw new \RuntimeException("Đề nghị mua {$maDeNghi} đang ở trạng thái {$row['trangThai']}, không thể từ chối.");
+            }
+
+            $upd = $this->db->prepare(
+                "UPDATE de_nghi_mua_nvl
+                 SET trangThai = 'TU_CHOI',
+                     nguoiDuyet = :nguoiDuyet,
+                     ngayDuyet = NOW(),
+                     lyDoTuChoi = :lyDo
+                 WHERE maDeNghi = :id"
+            );
+            $upd->execute(['nguoiDuyet' => $nguoiDuyet, 'lyDo' => $lyDoTuChoi, 'id' => $maDeNghi]);
+
+            $this->logActivity(
+                $maTaiKhoan,
+                'TU_CHOI_DE_NGHI_MUA',
+                "Ban Giám Đốc từ chối đề nghị mua NVL {$maDeNghi}: {$lyDoTuChoi}",
+                ['trangThai' => $row['trangThai']],
+                ['trangThai' => 'TU_CHOI', 'nguoiDuyet' => $nguoiDuyet, 'lyDoTuChoi' => $lyDoTuChoi]
+            );
+
+            if (!$wasInTx) {
+                $this->db->commit();
+            }
+        } catch (\Throwable $e) {
+            if (!$wasInTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
      * Ghi nhật ký hệ thống
      */
     private function logActivity(?string $maTaiKhoan, string $hanhDong, string $moTa, ?array $cu = null, ?array $moi = null): void
     {
         try {
             $sql = "INSERT INTO nhat_ky_he_thong 
-                    (maTaiKhoan, diaChiIP, thoiGian, chucNang, hanhDong, giaTriCu, giaTriMoi)
-                    VALUES (:tk, :ip, NOW(), 'de-nghi-mua', :hd, :cu, :moi)";
+                    (maTaiKhoan, diaChiIP, thoiGianThucHien, chucNang, hanhDong, noiDungThayDoi, giaTriCu, giaTriMoi)
+                    VALUES (:tk, :ip, NOW(), 'de-nghi-mua', :hd, :moTa, :cu, :moi)";
             $stmt = $this->db->prepare($sql);
             $stmt->execute([
-                'tk'  => $maTaiKhoan,
-                'ip'  => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
-                'hd'  => $hanhDong,
-                'cu'  => $cu ? json_encode($cu, JSON_UNESCAPED_UNICODE) : null,
-                'moi' => $moi ? json_encode($moi, JSON_UNESCAPED_UNICODE) : null,
+                'tk'   => $maTaiKhoan,
+                'ip'   => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+                'hd'   => $hanhDong,
+                'moTa' => $moTa,
+                'cu'   => $cu ? json_encode($cu, JSON_UNESCAPED_UNICODE) : null,
+                'moi'  => $moi ? json_encode($moi, JSON_UNESCAPED_UNICODE) : null,
             ]);
         } catch (\Throwable $e) {
             // Không ngắt transaction nếu lỗi ghi log

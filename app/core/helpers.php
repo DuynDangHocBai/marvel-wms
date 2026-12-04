@@ -36,6 +36,80 @@ if (!function_exists('formatSo')) {
     }
 }
 
+if (!function_exists('isIntegerUnit')) {
+    /**
+     * Kiểm tra đơn vị tính có thuộc nhóm đếm nguyên (không hiển thị phần thập phân) hay không.
+     */
+    function isIntegerUnit(?string $donViTinh = ''): bool
+    {
+        $unit = mb_strtolower(trim((string) $donViTinh), 'UTF-8');
+        if ($unit === '') {
+            return false;
+        }
+        static $integerUnits = [
+            'hộp', 'gói', 'cái', 'chiếc', 'thùng', 'chai', 'lon',
+            'túi', 'bịch', 'vỉ', 'thanh', 'viên', 'bộ', 'cuộn',
+            'tờ', 'lô', 'kiện',
+        ];
+        return in_array($unit, $integerUnits, true);
+    }
+}
+
+if (!function_exists('formatSoLuong')) {
+    /**
+     * Định dạng số lượng chuẩn theo đơn vị tính:
+     * - Đơn vị đếm nguyên (hộp, gói, cái, thùng, ...): làm tròn nguyên, 0 chữ số thập phân.
+     * - Đơn vị đo lường (kg, lít, g, ml, ...) hoặc không truyền ĐVT: chỉ hiện phần thập phân khác 0, cắt số 0 thừa.
+     */
+    function formatSoLuong(float|int|string|null $soLuong, ?string $donViTinh = ''): string
+    {
+        if ($soLuong === null || $soLuong === '') {
+            return '0';
+        }
+        $num = (float) $soLuong;
+        if (abs($num) < 0.000001) {
+            return '0';
+        }
+        if (isIntegerUnit($donViTinh)) {
+            return number_format((float) round($num), 0, '.', ',');
+        }
+        if (floor($num) == $num) {
+            return number_format($num, 0, '.', ',');
+        }
+        $formatted = number_format($num, 3, '.', ',');
+        return rtrim(rtrim($formatted, '0'), '.');
+    }
+}
+
+if (!function_exists('formatInputNumber')) {
+    /**
+     * Định dạng giá trị số cho thuộc tính value="..." của <input type="number"> (không dấu phẩy hàng nghìn, không .000 thừa).
+     */
+    function formatInputNumber(float|int|string|null $val, ?string $donViTinh = ''): string
+    {
+        if ($val === null || $val === '') {
+            return '';
+        }
+        $num = (float) $val;
+        if (isIntegerUnit($donViTinh)) {
+            return (string) (int) round($num);
+        }
+        $formatted = number_format($num, 3, '.', '');
+        $trimmed = rtrim(rtrim($formatted, '0'), '.');
+        return $trimmed === '-0' ? '0' : $trimmed;
+    }
+}
+
+if (!function_exists('getInputStep')) {
+    /**
+     * Trả về thuộc tính step chuẩn cho <input type="number"> theo đơn vị tính.
+     */
+    function getInputStep(?string $donViTinh = ''): string
+    {
+        return isIntegerUnit($donViTinh) ? '1' : 'any';
+    }
+}
+
 if (!function_exists('asset')) {
     /**
      * Tạo đường dẫn asset tuyệt đối từ root của ứng dụng kèm timestamp chống cache.

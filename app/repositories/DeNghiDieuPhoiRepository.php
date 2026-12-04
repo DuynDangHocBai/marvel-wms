@@ -11,31 +11,144 @@ final class DeNghiDieuPhoiRepository
     private PDO $db;
     public function __construct(?PDO $db = null) { $this->db = $db ?? Database::getConnection(); }
 
-    public function lists(): array
+    public function lists(array $filters = []): array
     {
-        return $this->db->query("SELECT d.*, m.tenHang, m.donViTinh, k.tenKho, l.trangThaiChatLuong AS qcLo,
-                nv.hoTen AS nguoiLap, q.hoTen AS nguoiQC, qlk.hoTen AS nguoiDuyet
+        $sql = "SELECT d.*, m.tenHang, m.donViTinh, k.tenKho, l.trangThaiChatLuong AS qcLo, l.ngayHetHan,
+                nv.hoTen AS nguoiLap, q.hoTen AS nguoiQC, qlk.hoTen AS nguoiDuyet,
+                pn.trangThai AS trangThaiPhieuNhap,
+                (SELECT ldp.maLenhDieuPhoi FROM lenh_dieu_phoi_kho ldp WHERE ldp.maPhieuNhap = d.maPhieuNhap ORDER BY ldp.ngayPhatLenh DESC LIMIT 1) AS maLenhDieuPhoi,
+                (SELECT ldp.trangThai FROM lenh_dieu_phoi_kho ldp WHERE ldp.maPhieuNhap = d.maPhieuNhap ORDER BY ldp.ngayPhatLenh DESC LIMIT 1) AS trangThaiLenh
             FROM de_nghi_dieu_phoi_nhap d
             JOIN mat_hang m ON m.maSKU=d.maSKU JOIN kho k ON k.maKho=d.maKho
             JOIN lo_hang l ON l.maLo=d.maLo
             LEFT JOIN nhan_vien nv ON nv.maNhanVien=d.maNhanVienDeNghi
             LEFT JOIN nhan_vien q ON q.maNhanVien=d.maNhanVienQC
             LEFT JOIN nhan_vien qlk ON qlk.maNhanVien=d.maNhanVienQLK
-            ORDER BY d.ngayDeNghi DESC,d.maDeNghi DESC")->fetchAll(PDO::FETCH_ASSOC);
+            LEFT JOIN phieu_nhap_kho pn ON pn.maPhieuNhap=d.maPhieuNhap
+            WHERE 1=1";
+        $params = [];
+        $kw = trim((string)($filters['keyword'] ?? ''));
+        if ($kw !== '') {
+            $sql .= " AND (d.maDeNghi LIKE :kw1 OR d.maSKU LIKE :kw2 OR m.tenHang LIKE :kw3 OR d.maLo LIKE :kw4 OR COALESCE(d.maChungTuNguon,'') LIKE :kw5)";
+            $like = '%' . $kw . '%';
+            $params['kw1'] = $like;
+            $params['kw2'] = $like;
+            $params['kw3'] = $like;
+            $params['kw4'] = $like;
+            $params['kw5'] = $like;
+        }
+        $maKho = trim((string)($filters['maKho'] ?? ''));
+        if ($maKho !== '') {
+            $sql .= " AND d.maKho = :maKho";
+            $params['maKho'] = $maKho;
+        }
+        $trangThai = trim((string)($filters['trangThai'] ?? ''));
+        if ($trangThai !== '') {
+            $sql .= " AND d.trangThai = :trangThai";
+            $params['trangThai'] = $trangThai;
+        }
+        $tuNgay = trim((string)($filters['tu_ngay'] ?? ''));
+        if ($tuNgay !== '') {
+            $sql .= " AND DATE(d.ngayDeNghi) >= :tuNgay";
+            $params['tuNgay'] = $tuNgay;
+        }
+        $denNgay = trim((string)($filters['den_ngay'] ?? ''));
+        if ($denNgay !== '') {
+            $sql .= " AND DATE(d.ngayDeNghi) <= :denNgay";
+            $params['denNgay'] = $denNgay;
+        }
+        $sql .= " ORDER BY d.ngayDeNghi DESC, d.maDeNghi DESC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function findDetail(string $id): ?array
+    {
+        $sql = "SELECT d.*, m.tenHang, m.donViTinh, m.loaiHang, k.tenKho,
+                l.trangThaiChatLuong AS qcLo, l.ngayHetHan,
+                nv.hoTen AS nguoiLap, q.hoTen AS nguoiQC, qlk.hoTen AS nguoiDuyet,
+                bb.soLuongKiemTra AS qcSoLuongKiemTra, bb.soLuongDat AS qcSoLuongDat, bb.soLuongKhongDat AS qcSoLuongKhongDat,
+                pn.trangThai AS trangThaiPhieuNhap,
+                (SELECT ldp.maLenhDieuPhoi FROM lenh_dieu_phoi_kho ldp WHERE ldp.maPhieuNhap = d.maPhieuNhap ORDER BY ldp.ngayPhatLenh DESC LIMIT 1) AS maLenhDieuPhoi,
+                (SELECT ldp.trangThai FROM lenh_dieu_phoi_kho ldp WHERE ldp.maPhieuNhap = d.maPhieuNhap ORDER BY ldp.ngayPhatLenh DESC LIMIT 1) AS trangThaiLenh
+            FROM de_nghi_dieu_phoi_nhap d
+            JOIN mat_hang m ON m.maSKU = d.maSKU
+            JOIN kho k ON k.maKho = d.maKho
+            JOIN lo_hang l ON l.maLo = d.maLo
+            LEFT JOIN nhan_vien nv ON nv.maNhanVien = d.maNhanVienDeNghi
+            LEFT JOIN nhan_vien q ON q.maNhanVien = d.maNhanVienQC
+            LEFT JOIN nhan_vien qlk ON qlk.maNhanVien = d.maNhanVienQLK
+            LEFT JOIN bien_ban_kiem_tra_chat_luong bb ON bb.maBienBanQC = d.maBienBanQC
+            LEFT JOIN phieu_nhap_kho pn ON pn.maPhieuNhap = d.maPhieuNhap
+            WHERE d.maDeNghi = :id
+            LIMIT 1";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            return null;
+        }
+        if ($row['qcSoLuongDat'] === null) {
+            $qcStmt = $this->db->prepare("SELECT q.maPhieuQC, COALESCE(SUM(ct.soLuongKiemTra),0) AS checkedQty,
+                    COALESCE(SUM(ct.soLuongDat),0) AS passedQty, COALESCE(SUM(ct.soLuongKhongDat),0) AS rejectedQty
+                FROM vw_qc_ket_qua_moi_nhat q
+                LEFT JOIN qc_chi_tiet_kiem_tra ct ON ct.maPhieuQC = q.maPhieuQC
+                WHERE q.loaiNghiepVu = 'DE_NGHI_NHAP' AND q.maChungTu = :id
+                GROUP BY q.maPhieuQC");
+            $qcStmt->execute(['id' => $id]);
+            $qc = $qcStmt->fetch(PDO::FETCH_ASSOC);
+            if ($qc) {
+                $row['qcSoLuongKiemTra'] = $qc['checkedQty'];
+                $row['qcSoLuongDat'] = $qc['passedQty'];
+                $row['qcSoLuongKhongDat'] = $qc['rejectedQty'];
+            }
+        }
+        return $row;
     }
 
     public function catalogs(): array
     {
-        $warehouse = $this->db->query("SELECT maKho,tenKho,loaiKho FROM kho WHERE trangThai='HOAT_DONG' ORDER BY maKho")->fetchAll(PDO::FETCH_ASSOC);
+        $warehouse = $this->db->query("SELECT maKho,tenKho,loaiKho FROM kho WHERE trangThai='HOAT_DONG' ORDER BY CASE WHEN loaiKho IN ('KHO_NVL', 'KHO_BAO_BI') THEN 1 WHEN loaiKho = 'KHO_THANH_PHAM' THEN 2 ELSE 3 END, maKho ASC")->fetchAll(PDO::FETCH_ASSOC);
         $products = $this->db->query("SELECT maSKU,tenHang,loaiHang,donViTinh,coHanSuDung FROM mat_hang WHERE trangThai='DANG_KINH_DOANH' ORDER BY maSKU")->fetchAll(PDO::FETCH_ASSOC);
         $lots = $this->db->query("SELECT l.maLo,l.maSKU,l.ngayHetHan,l.trangThaiChatLuong,l.trangThai
-             FROM lo_hang l WHERE l.trangThai='HOAT_DONG' ORDER BY l.maLo")->fetchAll(PDO::FETCH_ASSOC);
-        return compact('warehouse','products','lots');
+             FROM lo_hang l WHERE l.trangThai='HOAT_DONG' AND l.trangThaiChatLuong <> 'CACH_LY' ORDER BY l.maLo")->fetchAll(PDO::FETCH_ASSOC);
+
+        $purchaseItems = $this->db->query("SELECT d.maDeNghi AS maChungTu, ct.maSKU, m.tenHang, m.donViTinh, m.loaiHang,
+                GREATEST(0, ct.soLuongMua - COALESCE((
+                    SELECT SUM(dp.soLuong) FROM de_nghi_dieu_phoi_nhap dp
+                    WHERE dp.loaiNguon='MUA_NVL' AND dp.maChungTuNguon=d.maDeNghi AND dp.maSKU=ct.maSKU AND dp.trangThai <> 'TU_CHOI'
+                ), 0)) AS soLuongConLai,
+                ct.soLuongMua AS soLuongGoc
+            FROM de_nghi_mua_nvl d
+            JOIN chi_tiet_de_nghi_mua_nvl ct ON ct.maDeNghi = d.maDeNghi
+            JOIN mat_hang m ON m.maSKU = ct.maSKU
+            WHERE d.trangThai IN ('DA_DUYET','DANG_MUA') AND ct.soLuongMua > 0
+            ORDER BY d.ngayLap DESC, ct.maSKU ASC")->fetchAll(PDO::FETCH_ASSOC);
+
+        $productionItems = $this->db->query("SELECT l.maLenhSX AS maChungTu, ct.maSKU, m.tenHang, m.donViTinh, m.loaiHang,
+                GREATEST(0, ct.soLuongGiao - COALESCE((
+                    SELECT SUM(dp.soLuong) FROM de_nghi_dieu_phoi_nhap dp
+                    WHERE dp.loaiNguon='SAN_XUAT' AND dp.maChungTuNguon=l.maLenhSX AND dp.maSKU=ct.maSKU AND dp.trangThai <> 'TU_CHOI'
+                ), 0)) AS soLuongConLai,
+                ct.soLuongGiao AS soLuongGoc
+            FROM lenh_san_xuat l
+            JOIN chi_tiet_lenh_san_xuat ct ON ct.maLenhSX = l.maLenhSX
+            JOIN mat_hang m ON m.maSKU = ct.maSKU
+            WHERE l.trangThai IN ('DA_PHAT','DANG_PHAN_BO','DANG_SAN_XUAT','HOAN_THANH') AND ct.soLuongGiao > 0
+            ORDER BY l.ngayLap DESC, ct.maSKU ASC")->fetchAll(PDO::FETCH_ASSOC);
+
+        return compact('warehouse', 'products', 'lots', 'purchaseItems', 'productionItems');
     }
 
-    private function generateCode(string $prefix): string
+    private function generateSequentialCode(string $table, string $column, string $prefix): string
     {
-        return $prefix . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(5)));
+        $monthPrefix = $prefix . date('ym') . '-';
+        $stmt = $this->db->prepare("SELECT {$column} FROM {$table} WHERE {$column} LIKE :prefix ORDER BY {$column} DESC LIMIT 1 FOR UPDATE");
+        $stmt->execute(['prefix' => $monthPrefix . '%']);
+        $last = $stmt->fetchColumn();
+        $next = $last ? ((int) substr((string) $last, -4)) + 1 : 1;
+        return $monthPrefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
     }
 
     private function findForUpdate(string $id): array
@@ -61,9 +174,16 @@ final class DeNghiDieuPhoiRepository
         $note=trim((string)($input['ghiChu']??''));
         if (!in_array($kind,['MUA_NVL','SAN_XUAT','TRA_VE_LOI'],true)) throw new \DomainException('Loại nguồn hàng không hợp lệ.');
         if (!preg_match('/^[A-Za-z0-9_-]{2,30}$/',$lotId)) throw new \DomainException('Mã lô phải có 2–30 ký tự chữ, số, gạch ngang hoặc gạch dưới.');
-        if (!preg_match('/^\d{1,12}(?:\.\d{1,3})?$/',$qtyInput) || !preg_match('/^\d{1,10}(?:\.\d{1,3})?$/',$volInput))
-            throw new \DomainException('Số lượng và thể tích phải dương, tối đa 3 chữ số thập phân.');
-        $qty=(float)$qtyInput; $unit=(float)$volInput;
+        if (!preg_match('/^\d{1,12}(?:\.\d{1,3})?$/',$qtyInput))
+            throw new \DomainException('Số lượng phải dương, tối đa 3 chữ số thập phân.');
+        if ($volInput === '') {
+            $unit = 1.0;
+        } elseif (!preg_match('/^\d{1,10}(?:\.\d{1,3})?$/',$volInput)) {
+            throw new \DomainException('Thể tích đơn vị phải dương, tối đa 3 chữ số thập phân.');
+        } else {
+            $unit = (float)$volInput;
+        }
+        $qty=(float)$qtyInput;
         $volume=round($qty*$unit,3);
         if ($qty<=0 || $unit<=0 || $volume<=0 || $qty>999999999999.999 || $volume>999999999999.999)
             throw new \DomainException('Số lượng hoặc thể tích không nằm trong giới hạn cho phép.');
@@ -92,15 +212,23 @@ final class DeNghiDieuPhoiRepository
                 $stmt=$this->db->prepare("INSERT INTO lo_hang (maLo,soLo,maSKU,ngayNhap,ngayHetHan,trangThaiChatLuong,trangThai)
                     VALUES (:id,:batch,:sku,CURDATE(),:expiry,'CHO_KIEM','HOAT_DONG')");
                 $stmt->execute(['id'=>$lotId,'batch'=>$lotId,'sku'=>$sku,'expiry'=>$expiry!==''?$expiry:null]);
+            } elseif (!$lot) {
+                if ((int)$product['coHanSuDung']===1 && (!preg_match('/^\d{4}-\d{2}-\d{2}$/',$expiry) || $expiry<date('Y-m-d')))
+                    throw new \DomainException('Mặt hàng có hạn sử dụng phải nhập hạn dùng hợp lệ và chưa hết hạn khi tạo lô mới.');
+                if ($expiry!=='' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/',$expiry) || !checkdate((int)substr($expiry,5,2),(int)substr($expiry,8,2),(int)substr($expiry,0,4))))
+                    throw new \DomainException('Ngày hết hạn không hợp lệ.');
+                $stmt=$this->db->prepare("INSERT INTO lo_hang (maLo,soLo,maSKU,ngayNhap,ngayHetHan,trangThaiChatLuong,trangThai)
+                    VALUES (:id,:batch,:sku,CURDATE(),:expiry,'CHO_KIEM','HOAT_DONG')");
+                $stmt->execute(['id'=>$lotId,'batch'=>$lotId,'sku'=>$sku,'expiry'=>$expiry!==''?$expiry:null]);
             } else {
-                if (!$lot || $lot['maSKU']!==$sku || $lot['trangThaiChatLuong']!=='DAT' || $lot['trangThai']!=='HOAT_DONG'
+                if ($lot['maSKU']!==$sku || $lot['trangThaiChatLuong']==='CACH_LY' || $lot['trangThai']!=='HOAT_DONG'
                     || ($lot['ngayHetHan']!==null && $lot['ngayHetHan']<date('Y-m-d')))
-                    throw new \DomainException('Đề nghị thường cần lô hiện có ĐẠT QC, đúng SKU, còn hạn và đang hoạt động.');
+                    throw new \DomainException('Lô hiện có phải đúng SKU, không bị cách ly, còn hạn và đang hoạt động.');
             }
-            $id=$this->generateCode('DNDP-');
+            $id=$this->generateSequentialCode('de_nghi_dieu_phoi_nhap', 'maDeNghi', 'DNDP-');
             $returnId=null;
             if ($isReturn) {
-                $returnId=$this->generateCode('TRA-');
+                $returnId=$this->generateSequentialCode('bien_ban_tra_hang', 'maBienBanTra', 'TRA-');
                 $stmt=$this->db->prepare("INSERT INTO bien_ban_tra_hang (maBienBanTra,maKhachHang,ngayTra,maNhanVienTiepNhan,lyDoTra,trangThai)
                     VALUES (:id,NULL,CURDATE(),:employee,:reason,'CHO_XU_LY')");
                 $stmt->execute(['id'=>$returnId,'employee'=>$employeeId,'reason'=>'Nguồn trả: '.$source.'; '.$note]);
@@ -138,7 +266,7 @@ final class DeNghiDieuPhoiRepository
             if ((int)$s->fetchColumn()>0) throw new \DomainException('Lô trả về đã có tồn; không được cập nhật QA/QC cho cả lô.');
             if ($result==='DAT' && $lot['ngayHetHan']!==null && $lot['ngayHetHan']<date('Y-m-d'))
                 throw new \DomainException('Lô đã hết hạn, không thể đánh dấu đạt.');
-            $qcDoc=$this->generateCode('QC-DN-');
+            $qcDoc=$this->generateSequentialCode('bien_ban_kiem_tra_chat_luong', 'maBienBanQC', 'BBQC-');
             $s=$this->db->prepare('INSERT INTO bien_ban_kiem_tra_chat_luong
                 (maBienBanQC,maPhieuNhap,maLo,maSKU,ngayKiemTra,maNhanVienQC,soLuongKiemTra,soLuongDat,soLuongKhongDat,ketLuan,ghiChu)
                 VALUES (:id,NULL,:lot,:sku,CURDATE(),:employee,:qty,:passed,:rejected,:result,:comment)');
@@ -207,7 +335,7 @@ final class DeNghiDieuPhoiRepository
                 throw new \DomainException('Kho tiếp nhận không còn phù hợp loại hàng.');
             if ((float)$wh['sucChuaToiDa']-(float)$wh['sucChuaDaSuDung']-(float)$wh['sucChuaDaHenNhap'] + 0.000001 < (float)$r['tongTheTich'])
                 throw new \DomainException('Kho không đủ thể tích; chưa thể lập phiếu chờ điều phối.');
-            $pn=$this->generateCode('YCNDP-');
+            $pn=$this->generateSequentialCode('phieu_nhap_kho', 'maPhieuNhap', 'PNK-');
             $s=$this->db->prepare("INSERT INTO phieu_nhap_kho
                 (maPhieuNhap,maDonMua,maKho,maNCC,ngayLap,maNhanVienLap,tongSoLuong,tongTheTich,trangThai,ghiChu)
                 VALUES (:id,NULL,:warehouse,NULL,NOW(),:manager,:qty,:vol,'CHO_DIEU_PHOI',:note)");
@@ -221,7 +349,7 @@ final class DeNghiDieuPhoiRepository
             // Chuyển tiếp kết quả QC đã làm ở cấp đề nghị cho phiếu nhập vừa được lập.
             // Cùng SKU, lô và số lượng; giữ nguyên người kiểm, thời điểm và dẫn chiếu gốc.
             // Trigger trước phát lệnh kiểm tra 'NHAP', nên phải có bản ghi liên kết này.
-            $mirrorCode='QC-N-'.strtoupper(bin2hex(random_bytes(6)));
+            $mirrorCode=$this->generateSequentialCode('qc_phieu_kiem_tra', 'maPhieuQC', 'QC-');
             $s=$this->db->prepare("INSERT INTO qc_phieu_kiem_tra
                 (maPhieuQC,loaiNghiepVu,maChungTu,lanKiem,ketQuaQC,maNhanVienQC,ngayKiemTra,ghiChu)
                 VALUES (:qc,'NHAP',:pn,1,'DAT',:worker,:at,:notes)");

@@ -1,339 +1,322 @@
 <?php
-/**
- * View: Lập phiếu xuất kho (Chuẩn KiotViet ERP)
- * @var array $warehouses
- * @var array $pendingOrders Lệnh điều phối xuất chờ lập phiếu (theo kho đang chọn)
- * @var string $maKho Kho xuất đang chọn
- * @var array|null $order Lệnh điều phối xuất đang chọn (kèm items)
- * @var array $qtyInput [ctId => SL thực xuất] đã nhập
- * @var string $ghiChu
- * @var array|null $checked Kết quả kiểm tra hợp lệ (B8) - có thì cho phép Lưu
- * @var array $currentUser
- * @var array $loaiXuatList
- */
 use App\Core\Csrf;
-use App\Config\Messages;
-
-$noiNhanLabel = [
-    'LENH_SAN_XUAT' => 'Lệnh sản xuất',
-    'DON_HANG'      => 'Đơn hàng',
-    'KHO'           => 'Kho',
-];
-$items = $order['items'] ?? [];
+$e = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$old = $old ?? [];
+$warehouses = $warehouses ?? [];
+$products = $products ?? [];
+$productionOrders = $productionOrders ?? [];
+$salesOrders = $salesOrders ?? [];
+$fefoLots = $fefoLots ?? [];
 ?>
+<div class="container-fluid p-4" style="background:#f8f9fa;min-height:75vh">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-2 small">
+      <li class="breadcrumb-item"><a href="?route=dieu-phoi/index" class="text-decoration-none">Kho vận</a></li>
+      <li class="breadcrumb-item"><a href="?route=phieu-xuat/index" class="text-decoration-none">Phiếu xuất kho</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Lập phiếu xuất kho</li>
+    </ol>
+  </nav>
 
-<div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
-    <!-- HEADER -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb mb-1 small">
-                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
-                    <li class="breadcrumb-item"><a href="?route=phieu-xuat/index" class="text-decoration-none">Phiếu xuất kho</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Lập phiếu mới</li>
-                </ol>
-            </nav>
-            <h4 class="mb-0 fw-bold text-dark">Lập phiếu xuất kho</h4>
-            <small class="text-muted">Chọn lệnh điều phối xuất, nhập số lượng thực xuất, kiểm tra và lưu phiếu để cập nhật tồn kho</small>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0">Lập phiếu xuất kho</h4>
+    <a class="btn btn-outline-secondary btn-sm" href="?route=phieu-xuat/index">Quay về danh sách</a>
+  </div>
+
+  <form method="post" action="?route=phieu-xuat/create" class="card shadow-sm border-0" id="createExportForm">
+    <?= Csrf::field() ?>
+    <div class="card-body row g-3">
+      <!-- HÀNG 1 -->
+      <div class="col-md-4">
+        <label class="form-label fw-semibold small">Nguồn xuất <span class="text-danger">*</span></label>
+        <select name="loaiXuat" id="exportType" class="form-select" required>
+          <?php foreach ([
+              'XUAT_SAN_XUAT'   => 'Xuất NVL cho Lệnh sản xuất',
+              'XUAT_BAN_HANG'   => 'Xuất thành phẩm theo Đơn đặt hàng',
+              'XUAT_CHUYEN_KHO' => 'Xuất điều chuyển / nội bộ',
+          ] as $key => $label): ?>
+            <option value="<?= $e($key) ?>" <?= ($old['loaiXuat'] ?? 'XUAT_SAN_XUAT') === $key ? 'selected' : '' ?>><?= $e($label) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label fw-semibold small">Mã chứng từ nguồn</label>
+        <select name="maChungTuThamChieu" id="refSelect" class="form-select">
+          <option value="">-- Xuất tự do (Không qua chứng từ nguồn) --</option>
+        </select>
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label fw-semibold small">Kho xuất <span class="text-danger">*</span></label>
+        <select name="maKho" id="khoSelect" class="form-select" required>
+          <option value="">-- Chọn kho xuất --</option>
+          <?php foreach ($warehouses as $wh): ?>
+            <option value="<?= $e($wh['maKho']) ?>" data-type="<?= $e($wh['loaiKho'] ?? '') ?>"
+                    <?= ($old['maKho'] ?? '') === $wh['maKho'] ? 'selected' : '' ?>>
+              <?= $e($wh['maKho'] . ' - ' . $wh['tenKho']) ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+
+      <!-- HÀNG 2 -->
+      <div class="col-md-4">
+        <label class="form-label fw-semibold small">Mặt hàng / SKU <span class="text-danger">*</span></label>
+        <select name="maSKU" id="skuSelect" class="form-select" required>
+          <option value="">-- Chọn mặt hàng --</option>
+          <?php foreach ($products as $p): ?>
+            <option value="<?= $e($p['maSKU']) ?>"
+                    data-unit="<?= $e($p['donViTinh']) ?>"
+                    data-kind="<?= $e($p['loaiHang']) ?>"
+                    <?= ($old['maSKU'] ?? '') === $p['maSKU'] ? 'selected' : '' ?>>
+              <?= $e($p['maSKU'] . ' - ' . $p['tenHang'] . ' (' . $p['donViTinh'] . ')') ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label fw-semibold small">Mã lô xuất (Ưu tiên FEFO) <span class="text-danger">*</span></label>
+        <select name="maLo" id="lotSelect" class="form-select" required>
+          <option value="">-- Chọn lô khả dụng --</option>
+        </select>
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label fw-semibold small">Hạn sử dụng</label>
+        <input type="text" id="expiryReadonly" class="form-control bg-light" readonly placeholder="Tự động theo lô">
+      </div>
+
+      <!-- HÀNG 3 -->
+      <div class="col-md-4">
+        <label class="form-label fw-semibold small">Số lượng xuất <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <input type="number" min="0.001" step="0.001" name="soLuong" id="qtyInput"
+                 required class="form-control" value="<?= $e($old['soLuong'] ?? '') ?>" placeholder="0">
+          <span class="input-group-text bg-light fw-semibold" id="unitLabel">đơn vị</span>
         </div>
-        <div>
-            <?php if ($checked): ?>
-                <span class="badge bg-info text-dark px-3 py-2">ĐÃ KIỂM TRA - CHỜ LƯU</span>
-            <?php else: ?>
-                <span class="badge bg-warning text-dark px-3 py-2">ĐANG SOẠN THẢO</span>
-            <?php endif; ?>
-        </div>
+        <div class="form-text small" id="availHint"></div>
+      </div>
+
+      <div class="col-md-8">
+        <label class="form-label fw-semibold small">Ghi chú</label>
+        <input type="text" name="ghiChu" class="form-control" maxlength="1000"
+               value="<?= $e($old['ghiChu'] ?? '') ?>" placeholder="Ghi chú thêm (nếu có)">
+      </div>
     </div>
 
-    <!-- THẺ 1: CHỌN KHO & LỆNH ĐIỀU PHỐI XUẤT (B3 / Alt 3.1) -->
-    <div class="card shadow-sm border-0 mb-3">
-        <div class="card-header bg-white py-2 px-3 border-bottom">
-            <span class="fw-bold text-primary small"><i class="bi bi-info-circle me-1"></i> 1. THÔNG TIN PHIẾU XUẤT</span>
-        </div>
-        <div class="card-body p-3">
-            <form method="GET" action="" class="row g-3" id="selectForm">
-                <input type="hidden" name="route" value="phieu-xuat/create">
-                <div class="col-md-3 col-sm-6">
-                    <label class="form-label small fw-semibold text-secondary mb-1">Người lập phiếu</label>
-                    <input type="text" class="form-control form-control-sm bg-light" readonly
-                           value="<?= htmlspecialchars(($currentUser['hoTen'] ?? 'Nhân viên kho') . ' (' . ($currentUser['maNhanVien'] ?? '') . ')') ?>">
-                </div>
-                <div class="col-md-2 col-sm-6">
-                    <label class="form-label small fw-semibold text-secondary mb-1">Ngày lập</label>
-                    <input type="text" class="form-control form-control-sm bg-light" readonly value="<?= date('d/m/Y') ?>">
-                </div>
-                <div class="col-md-3 col-sm-6">
-                    <label class="form-label small fw-semibold text-secondary mb-1">Kho xuất</label>
-                    <select name="maKho" class="form-select form-select-sm" onchange="document.getElementById('orderSelect').value=''; this.form.submit();">
-                        <option value="">-- Tất cả kho --</option>
-                        <?php foreach ($warehouses as $wh): ?>
-                            <option value="<?= htmlspecialchars($wh['maKho']) ?>" <?= $maKho === $wh['maKho'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($wh['maKho'] . ' - ' . $wh['tenKho']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-4 col-sm-6">
-                    <label class="form-label small fw-semibold text-secondary mb-1">Lệnh điều phối xuất <span class="text-danger">*</span></label>
-                    <select name="order" id="orderSelect" class="form-select form-select-sm" onchange="this.form.submit()">
-                        <option value="">-- Chọn lệnh điều phối xuất cần thực hiện --</option>
-                        <?php foreach ($pendingOrders as $o): ?>
-                            <option value="<?= htmlspecialchars($o['maPhieuPhanBo']) ?>" <?= ($order['maPhieuPhanBo'] ?? '') === $o['maPhieuPhanBo'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($o['maPhieuPhanBo'] . ' · ' . $o['maKhoNguon'] . ' · ' . ($o['maNoiNhan'] ?? '') . ' · ' . formatSo($o['tongCanXuat'])) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                    <small class="text-muted"><?= count($pendingOrders) ?> lệnh đang chờ xuất<?= $maKho ? ' tại kho ' . htmlspecialchars($maKho) : '' ?></small>
-                </div>
-            </form>
-
-            <?php if ($order): ?>
-                <hr class="my-3">
-                <div class="row g-3 small">
-                    <div class="col-md-3">
-                        <div class="text-muted">Kho xuất</div>
-                        <div class="fw-semibold"><?= htmlspecialchars($order['tenKho']) ?> (<?= htmlspecialchars($order['maKhoNguon']) ?>)</div>
-                        <small class="text-muted"><?= htmlspecialchars($order['diaDiem'] ?? '') ?></small>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="text-muted">Loại xuất</div>
-                        <div class="fw-semibold"><?= htmlspecialchars($loaiXuatList[$order['loaiXuat']] ?? $order['loaiXuat']) ?></div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="text-muted">Nơi nhận</div>
-                        <div class="fw-semibold"><?= htmlspecialchars($order['maNoiNhan'] ?? '—') ?></div>
-                        <small class="text-muted"><?= htmlspecialchars($noiNhanLabel[$order['loaiNoiNhan']] ?? '') ?></small>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="text-muted">Người phát lệnh (QLK)</div>
-                        <div class="fw-semibold"><?= htmlspecialchars($order['tenNguoiPhatLenh'] ?? $order['maNhanVien']) ?></div>
-                        <small class="text-muted"><?= date('d/m/Y H:i', strtotime($order['ngayPhanBo'])) ?></small>
-                    </div>
-                </div>
-            <?php endif; ?>
-        </div>
+    <div class="card-footer bg-white d-flex justify-content-end gap-2">
+      <button type="button" class="btn btn-danger"
+              onclick="if(confirm('Dữ liệu chưa lưu sẽ bị mất, bạn có chắc chắn muốn thoát?')) window.location='?route=phieu-xuat/index';">
+        Hủy
+      </button>
+      <button type="submit" class="btn btn-success" id="submitExportBtn">
+        <i class="bi bi-check2-circle me-1"></i>Tạo phiếu xuất kho
+      </button>
     </div>
-
-    <?php if (!$order): ?>
-        <div class="card shadow-sm border-0">
-            <div class="card-body text-center py-5 text-muted">
-                <i class="bi bi-box-arrow-right fs-1 d-block mb-2"></i>
-                <?php if (empty($pendingOrders)): ?>
-                    Không có lệnh điều phối xuất nào đang chờ<?= $maKho ? ' tại kho này' : '' ?>. Hãy chọn kho khác hoặc chờ Quản lý kho phát lệnh.
-                <?php else: ?>
-                    Vui lòng chọn một <strong>lệnh điều phối xuất</strong> để hiển thị hàng hóa và số lượng cần xuất.
-                <?php endif; ?>
-            </div>
-        </div>
-    <?php else: ?>
-        <form method="POST" action="?route=phieu-xuat/create" id="exportForm">
-            <?= Csrf::field() ?>
-            <input type="hidden" name="order" value="<?= htmlspecialchars($order['maPhieuPhanBo']) ?>">
-            <input type="hidden" name="maKho" value="<?= htmlspecialchars($maKho) ?>">
-            <input type="hidden" name="action" id="actionInput" value="check">
-
-            <!-- THẺ 2: HÀNG HÓA CẦN XUẤT (B4-B6) -->
-            <div class="card shadow-sm border-0 mb-3">
-                <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
-                    <div>
-                        <span class="fw-bold text-dark small"><i class="bi bi-box-seam me-1"></i> 2. HÀNG HÓA VÀ SỐ LƯỢNG THỰC XUẤT</span>
-                        <span class="badge bg-secondary ms-2"><?= count($items) ?> dòng</span>
-                    </div>
-                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="fillAll()">
-                        <i class="bi bi-magic me-1"></i> Điền đủ số lượng cần xuất
-                    </button>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
-                            <thead class="table-light fw-bold text-secondary">
-                                <tr>
-                                    <th class="text-center" style="width: 45px;">STT</th>
-                                    <th>Hàng hóa</th>
-                                    <th>Lô / HSD</th>
-                                    <th>Vị trí</th>
-                                    <th class="text-end" style="width: 110px;">Cần xuất</th>
-                                    <th class="text-end" style="width: 110px;">Tồn tại vị trí</th>
-                                    <th class="text-end" style="width: 140px;">SL thực xuất</th>
-                                    <th class="text-end" style="width: 110px;">Đơn giá</th>
-                                    <th class="text-end" style="width: 130px;">Thành tiền</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($items as $i => $it): ?>
-                                    <?php
-                                    $id = (string)$it['id'];
-                                    $canXuat = (float)$it['soLuongCanXuat'];
-                                    $ton = (float)$it['soLuongTon'];
-                                    $default = min($canXuat, $ton);
-                                    $val = $qtyInput[$id] ?? $default;
-                                    $max = min($canXuat, $ton);
-                                    ?>
-                                    <tr class="line-row" data-id="<?= htmlspecialchars($id) ?>" data-can="<?= $canXuat ?>" data-ton="<?= $ton ?>" data-price="<?= (float)$it['giaNhap'] ?>">
-                                        <td class="text-center"><?= $i + 1 ?></td>
-                                        <td>
-                                            <div class="fw-semibold text-dark"><?= htmlspecialchars($it['tenHang']) ?></div>
-                                            <small class="text-muted"><code><?= htmlspecialchars($it['maSKU']) ?></code> · <?= htmlspecialchars($it['donViTinh']) ?></small>
-                                        </td>
-                                        <td>
-                                            <strong><?= htmlspecialchars($it['soLo'] ?? $it['maLo']) ?></strong>
-                                            <small class="text-muted d-block">HSD: <?= $it['ngayHetHan'] ? date('d/m/Y', strtotime($it['ngayHetHan'])) : '—' ?></small>
-                                        </td>
-                                        <td>
-                                            <div class="fw-semibold"><?= htmlspecialchars($it['maViTri']) ?></div>
-                                            <small class="text-muted">Kệ <?= htmlspecialchars($it['maKe'] ?? '-') ?> · Tầng <?= htmlspecialchars((string)($it['tang'] ?? '-')) ?></small>
-                                        </td>
-                                        <td class="text-end fw-bold"><?= formatSo($canXuat) ?></td>
-                                        <td class="text-end <?= $ton < $canXuat ? 'text-danger fw-bold' : '' ?>"><?= formatSo($ton) ?></td>
-                                        <td class="text-end">
-                                            <input type="number" name="qty[<?= htmlspecialchars($id) ?>]" class="form-control form-control-sm text-end fw-bold qty-input"
-                                                   min="0" max="<?= $max ?>" step="any" value="<?= htmlspecialchars((string)$val) ?>" oninput="onQtyChange()">
-                                            <div class="invalid-feedback text-start small">Vượt SL cần xuất / tồn kho</div>
-                                        </td>
-                                        <td class="text-end"><?= formatSo($it['giaNhap'], true) ?></td>
-                                        <td class="text-end fw-bold text-danger line-total">0 đ</td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="card-footer bg-light py-2 px-3 small text-muted">
-                    Số lượng thực xuất không được vượt quá số lượng cần xuất và số lượng tồn kho tại vị trí. Nhập 0 nếu không xuất dòng đó.
-                </div>
-            </div>
-
-            <!-- THẺ 3: TỔNG HỢP (B8) -->
-            <div class="card shadow-sm border-0 mb-3">
-                <div class="card-header bg-white py-2 px-3 border-bottom">
-                    <span class="fw-bold text-primary small"><i class="bi bi-calculator me-1"></i> 3. TỔNG HỢP PHIẾU XUẤT</span>
-                </div>
-                <div class="card-body p-3">
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <div class="card border p-3">
-                                <small class="text-muted d-block mb-1">TỔNG SỐ LƯỢNG CẦN XUẤT</small>
-                                <h4 class="fw-bold mb-0 text-dark" id="kpiCan">0</h4>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="card border p-3">
-                                <small class="text-muted d-block mb-1">TỔNG SỐ LƯỢNG THỰC XUẤT</small>
-                                <h4 class="fw-bold mb-0 text-primary" id="kpiThuc">0</h4>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="card border border-danger p-3 bg-light">
-                                <small class="text-danger fw-semibold d-block mb-1">TỔNG GIÁ TRỊ XUẤT</small>
-                                <h4 class="fw-bold mb-0 text-danger" id="kpiTien">0 đ</h4>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mt-3">
-                        <label class="form-label small fw-semibold text-secondary mb-1">Ghi chú phiếu xuất</label>
-                        <textarea name="ghiChu" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Ghi chú thêm (không bắt buộc)..."><?= htmlspecialchars($ghiChu) ?></textarea>
-                    </div>
-
-                    <?php if ($checked): ?>
-                        <div class="alert alert-success py-2 small mt-3 mb-0" id="checkedBox">
-                            <i class="bi bi-check-circle me-1"></i>
-                            Hệ thống đã kiểm tra: <strong><?= count($checked['lines']) ?></strong> dòng hợp lệ,
-                            tổng thực xuất <strong><?= formatSo($checked['tongSoLuong']) ?></strong>,
-                            giá trị <strong><?= formatSo($checked['tongGiaTri'], true) ?></strong>.
-                            Vui lòng kiểm tra lại thông tin và chọn <strong>"Lưu phiếu"</strong>.
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <!-- TOOLBAR -->
-            <div class="card shadow-sm border-0 mt-3">
-                <div class="card-body p-2 d-flex justify-content-between align-items-center bg-white rounded">
-                    <a href="?route=phieu-xuat/index" class="btn btn-outline-secondary btn-sm"
-                       onclick="return confirm(<?= htmlspecialchars(json_encode(Messages::PX_CONFIRM_CANCEL, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>)">
-                        <i class="bi bi-x-circle me-1"></i> Hủy bỏ
-                    </a>
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="submitExport('check')">
-                            <i class="bi bi-clipboard-check me-1"></i> Kiểm tra thông tin
-                        </button>
-                        <button type="button" class="btn btn-success btn-sm px-3" id="btnSave" onclick="onSaveClick()">
-                            <i class="bi bi-check-lg me-1"></i> Lưu phiếu (Ctrl + S)
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </form>
-    <?php endif; ?>
+  </form>
 </div>
 
-<?php if ($order): ?>
 <script>
-// Đã qua bước kiểm tra (B8) và chưa sửa số lượng -> nút "Lưu phiếu" sẽ lưu thật (B10)
-let daKiemTra = <?= $checked ? 'true' : 'false' ?>;
+(() => {
+  const productionOrders = <?= json_encode($productionOrders, JSON_UNESCAPED_UNICODE) ?>;
+  const salesOrders = <?= json_encode($salesOrders, JSON_UNESCAPED_UNICODE) ?>;
+  const fefoLots = <?= json_encode($fefoLots, JSON_UNESCAPED_UNICODE) ?>;
+  const oldRef = <?= json_encode((string) ($old['maChungTuThamChieu'] ?? ''), JSON_UNESCAPED_UNICODE) ?>;
+  const oldLot = <?= json_encode((string) ($old['maLo'] ?? ''), JSON_UNESCAPED_UNICODE) ?>;
+  const oldSku = <?= json_encode((string) ($old['maSKU'] ?? ''), JSON_UNESCAPED_UNICODE) ?>;
 
-function fmt(n) { return (Math.round(n * 1000) / 1000).toLocaleString('vi-VN'); }
+  const form = document.getElementById('createExportForm');
+  const exportType = document.getElementById('exportType');
+  const refSelect = document.getElementById('refSelect');
+  const khoSelect = document.getElementById('khoSelect');
+  const skuSelect = document.getElementById('skuSelect');
+  const lotSelect = document.getElementById('lotSelect');
+  const expiryReadonly = document.getElementById('expiryReadonly');
+  const qtyInput = document.getElementById('qtyInput');
+  const unitLabel = document.getElementById('unitLabel');
+  const availHint = document.getElementById('availHint');
 
-function recalc() {
-    let can = 0, thuc = 0, tien = 0, ok = true;
-    document.querySelectorAll('.line-row').forEach(row => {
-        const input = row.querySelector('.qty-input');
-        const c = parseFloat(row.dataset.can) || 0;
-        const t = parseFloat(row.dataset.ton) || 0;
-        const p = parseFloat(row.dataset.price) || 0;
-        const q = parseFloat(input.value);
-        const valid = input.value !== '' && !isNaN(q) && q >= 0 && q <= c && q <= t;
-        input.classList.toggle('is-invalid', !valid);
-        if (!valid) ok = false;
-        const qq = valid ? q : 0;
-        can += c; thuc += qq; tien += qq * p;
-        row.querySelector('.line-total').innerText = Math.round(qq * p).toLocaleString('vi-VN') + ' đ';
+  function formatQty(val) {
+    const n = parseFloat(val);
+    if (!Number.isFinite(n)) return '0';
+    return Number.isInteger(n) ? String(n) : n.toFixed(3).replace(/\.?0+$/, '');
+  }
+
+  function formatDateVi(isoDate) {
+    if (!isoDate || typeof isoDate !== 'string') return 'Không áp dụng';
+    const parts = isoDate.split('-');
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
+  }
+
+  function findBestKhoForSku(sku, preferFinishedGoods = false) {
+    if (!sku) return '';
+    const matches = fefoLots.filter(l => l.maSKU === sku && parseFloat(l.tongKhaDung) > 0);
+    if (matches.length === 0) return '';
+    if (preferFinishedGoods) {
+      const tp = matches.find(l => l.loaiKho === 'KHO_THANH_PHAM' || (l.maKho && l.maKho.startsWith('K_TP')));
+      if (tp) return tp.maKho;
+    }
+    return matches[0].maKho;
+  }
+
+  function refreshRefs() {
+    const type = exportType.value;
+    refSelect.innerHTML = '<option value="">-- Xuất tự do (Không qua chứng từ nguồn) --</option>';
+    if (type === 'XUAT_SAN_XUAT') {
+      productionOrders.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o.maChungTu;
+        opt.dataset.sku = o.maSKU;
+        opt.dataset.qty = o.soLuongCanXuat;
+        opt.textContent = `${o.maChungTu} — ${o.maSKU}: ${o.tenHang} (Cần xuất: ${formatQty(o.soLuongCanXuat)} ${o.donViTinh})`;
+        refSelect.appendChild(opt);
+      });
+    } else if (type === 'XUAT_BAN_HANG') {
+      salesOrders.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o.maChungTu;
+        opt.dataset.sku = o.maSKU;
+        opt.dataset.qty = o.soLuongCanXuat;
+        opt.textContent = `${o.maChungTu} — ${o.maSKU}: ${o.tenHang} (Đặt: ${formatQty(o.soLuongCanXuat)} ${o.donViTinh})`;
+        refSelect.appendChild(opt);
+      });
+    }
+    if (oldRef) {
+      const matched = Array.from(refSelect.options).find(opt =>
+        opt.value === oldRef && (!oldSku || opt.dataset.sku === oldSku)
+      );
+      if (matched) matched.selected = true;
+    }
+  }
+
+  function refreshLots(requestedQty = null) {
+    const sku = skuSelect.value;
+    const skuOpt = skuSelect.options[skuSelect.selectedIndex];
+    const unit = (skuOpt && skuOpt.dataset.unit) ? skuOpt.dataset.unit : 'đơn vị';
+    unitLabel.textContent = unit;
+
+    if (sku) {
+      const hasLotInSelectedKho = khoSelect.value && fefoLots.some(l =>
+        l.maSKU === sku && l.maKho === khoSelect.value && parseFloat(l.tongKhaDung) > 0
+      );
+      if (!hasLotInSelectedKho) {
+        const bestKho = findBestKhoForSku(sku, exportType.value === 'XUAT_BAN_HANG');
+        if (bestKho) khoSelect.value = bestKho;
+      }
+    }
+
+    const kho = khoSelect.value;
+    lotSelect.innerHTML = '<option value="">-- Chọn lô khả dụng (FEFO) --</option>';
+    if (!sku) {
+      expiryReadonly.value = '';
+      availHint.textContent = '';
+      qtyInput.removeAttribute('max');
+      return;
+    }
+
+    const filtered = fefoLots.filter(l => {
+      if (l.maSKU !== sku) return false;
+      if (kho && l.maKho !== kho) return false;
+      return parseFloat(l.tongKhaDung) > 0;
     });
-    document.getElementById('kpiCan').innerText = fmt(can);
-    document.getElementById('kpiThuc').innerText = fmt(thuc);
-    document.getElementById('kpiTien').innerText = Math.round(tien).toLocaleString('vi-VN') + ' đ';
-    return ok;
-}
 
-function onQtyChange() {
-    daKiemTra = false; // Alt 7.1: điều chỉnh số lượng -> phải kiểm tra lại
-    const box = document.getElementById('checkedBox');
-    if (box) box.remove();
-    recalc();
-}
-
-function fillAll() {
-    document.querySelectorAll('.line-row').forEach(row => {
-        const c = parseFloat(row.dataset.can) || 0;
-        const t = parseFloat(row.dataset.ton) || 0;
-        row.querySelector('.qty-input').value = Math.min(c, t);
+    filtered.forEach((l, idx) => {
+      const avail = parseFloat(l.tongKhaDung);
+      const opt = document.createElement('option');
+      opt.value = l.maLo;
+      opt.dataset.kho = l.maKho;
+      opt.dataset.hsd = l.ngayHetHan ? formatDateVi(l.ngayHetHan) : 'Không áp dụng';
+      opt.dataset.avail = avail;
+      const lotLabel = l.soLo ? `${l.soLo} (${l.maLo})` : l.maLo;
+      const fefoTag = idx === 0 ? ' [FEFO ưu tiên]' : '';
+      opt.textContent = `${lotLabel} — HSD: ${l.ngayHetHan ? formatDateVi(l.ngayHetHan) : '—'} (Khả dụng: ${formatQty(avail)} ${unit})${fefoTag}`;
+      lotSelect.appendChild(opt);
     });
-    onQtyChange();
-}
 
-function submitExport(action) {
-    document.getElementById('actionInput').value = action;
-    document.getElementById('exportForm').submit();
-}
-
-function onSaveClick() {
-    if (!daKiemTra) {
-        // B7 -> B8: hệ thống kiểm tra thông tin phiếu xuất trước
-        submitExport('check');
-        return;
+    if (oldLot && Array.from(lotSelect.options).some(o => o.value === oldLot)) {
+      lotSelect.value = oldLot;
+    } else if (filtered.length > 0) {
+      lotSelect.selectedIndex = 1;
     }
-    if (confirm('Xác nhận lưu phiếu xuất kho? Tồn kho sẽ được trừ ngay sau khi lưu.')) {
-        submitExport('save');
-    }
-}
+    refreshLotMeta(requestedQty);
+  }
 
-document.addEventListener('keydown', function (e) {
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-        e.preventDefault();
-        onSaveClick();
+  function refreshLotMeta(requestedQty = null) {
+    const opt = lotSelect.options[lotSelect.selectedIndex];
+    const skuOpt = skuSelect.options[skuSelect.selectedIndex];
+    const unit = (skuOpt && skuOpt.dataset.unit) ? skuOpt.dataset.unit : '';
+    if (opt && opt.value) {
+      expiryReadonly.value = opt.dataset.hsd || '';
+      const maxAvail = parseFloat(opt.dataset.avail || '0');
+      qtyInput.max = maxAvail;
+      availHint.className = 'form-text small text-muted';
+      availHint.textContent = `Tồn khả dụng của lô: ${formatQty(maxAvail)} ${unit}`;
+      if (!khoSelect.value && opt.dataset.kho) {
+        khoSelect.value = opt.dataset.kho;
+      }
+      if (requestedQty !== null && Number.isFinite(requestedQty) && requestedQty > 0) {
+        qtyInput.value = formatQty(Math.min(requestedQty, maxAvail));
+      }
+    } else {
+      expiryReadonly.value = '';
+      qtyInput.removeAttribute('max');
+      availHint.className = 'form-text small text-danger';
+      availHint.textContent = skuSelect.value ? 'Không có lô khả dụng tại kho đã chọn.' : '';
     }
-});
+  }
 
-document.addEventListener('DOMContentLoaded', recalc);
+  exportType.addEventListener('change', () => {
+    refreshRefs();
+    refreshLots();
+  });
+
+  refSelect.addEventListener('change', () => {
+    const opt = refSelect.options[refSelect.selectedIndex];
+    if (opt && opt.value && opt.dataset.sku) {
+      skuSelect.value = opt.dataset.sku;
+      const bestKho = findBestKhoForSku(opt.dataset.sku, exportType.value === 'XUAT_BAN_HANG');
+      if (bestKho) khoSelect.value = bestKho;
+      const reqQty = opt.dataset.qty ? parseFloat(opt.dataset.qty) : null;
+      refreshLots(reqQty);
+    } else {
+      qtyInput.value = '';
+      refreshLots();
+    }
+  });
+
+  khoSelect.addEventListener('change', () => refreshLots());
+  skuSelect.addEventListener('change', () => {
+    const bestKho = findBestKhoForSku(skuSelect.value, exportType.value === 'XUAT_BAN_HANG');
+    if (bestKho) khoSelect.value = bestKho;
+    refreshLots();
+  });
+  lotSelect.addEventListener('change', () => refreshLotMeta());
+
+  form.addEventListener('submit', (e) => {
+    const opt = lotSelect.options[lotSelect.selectedIndex];
+    const maxAvail = opt && opt.value ? parseFloat(opt.dataset.avail || '0') : 0;
+    const qtyVal = parseFloat(qtyInput.value || '0');
+    if (!opt || !opt.value || maxAvail <= 0) {
+      e.preventDefault();
+      alert('Vui lòng chọn Mã lô xuất (FEFO) hợp lệ còn tồn khả dụng.');
+      lotSelect.focus();
+      return;
+    }
+    if (!Number.isFinite(qtyVal) || qtyVal <= 0) {
+      e.preventDefault();
+      alert('Số lượng xuất phải lớn hơn 0.');
+      qtyInput.focus();
+      return;
+    }
+    if (qtyVal > maxAvail + 0.0001) {
+      e.preventDefault();
+      alert(`Số lượng xuất (${formatQty(qtyVal)}) vượt quá tồn khả dụng của lô (${formatQty(maxAvail)}).`);
+      qtyInput.focus();
+    }
+  });
+
+  refreshRefs();
+  refreshLots();
+})();
 </script>
-<?php endif; ?>

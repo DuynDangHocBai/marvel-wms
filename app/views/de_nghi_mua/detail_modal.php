@@ -42,7 +42,7 @@ switch ($proposal['trangThai']) {
         <div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-1 small">
-                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kế hoạch &amp; Sản xuất</a></li>
                     <li class="breadcrumb-item"><a href="?route=de-nghi-mua/index" class="text-decoration-none">Đề nghị mua NVL</a></li>
                     <li class="breadcrumb-item active" aria-current="page"><?= $maDN ?></li>
                 </ol>
@@ -102,11 +102,6 @@ switch ($proposal['trangThai']) {
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
             <span class="fw-bold text-primary small"><i class="bi bi-info-circle me-1"></i> THÔNG TIN CHUNG ĐỀ NGHỊ MUA</span>
-            <?php if ($proposal['trangThai'] === 'CHO_DUYET' && $canCancel): ?>
-                <button type="button" class="btn btn-outline-danger btn-sm" onclick="showCancelModal()">
-                    <i class="bi bi-x-circle me-1"></i> Hủy đề nghị này
-                </button>
-            <?php endif; ?>
         </div>
         <div class="card-body p-3">
             <div class="row g-3">
@@ -147,8 +142,7 @@ switch ($proposal['trangThai']) {
             </div>
 
             <div class="alert alert-info py-2 small mt-3 mb-0">
-                <strong><i class="bi bi-calculator me-1"></i> Quy tắc tính toán:</strong>
-                <code>Số lượng đề xuất = MAX(0, Nhu cầu SX + Tồn tối thiểu - Tồn khả dụng - Đang về)</code>. Tồn khả dụng đã trừ giữ chỗ từ các lệnh sản xuất khác.
+                <i class="bi bi-info-circle me-1"></i> Số lượng đề xuất được tự động cân đối theo nhu cầu sản xuất, tồn tối thiểu, tồn khả dụng và hàng đang về.
             </div>
         </div>
     </div>
@@ -228,6 +222,32 @@ switch ($proposal['trangThai']) {
             </div>
         </div>
     </div>
+
+    <?php
+    $showCancelBtn = ($proposal['trangThai'] === 'CHO_DUYET' && $canCancel);
+    $showApproveBtns = ($proposal['trangThai'] === 'CHO_DUYET' && \App\Core\Auth::hasRole(['BGD']));
+    ?>
+    <?php if ($showCancelBtn || $showApproveBtns): ?>
+        <div class="d-flex justify-content-end gap-2 mt-3">
+            <?php if ($showCancelBtn): ?>
+                <button type="button" class="btn btn-danger btn-sm" onclick="showCancelModal()">
+                    <i class="bi bi-x-circle me-1"></i> Hủy đề nghị
+                </button>
+            <?php endif; ?>
+            <?php if ($showApproveBtns): ?>
+                <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('bgdRejectDnmModal').style.display='flex'">
+                    <i class="bi bi-x-circle me-1"></i> Từ chối
+                </button>
+                <form method="POST" action="?route=de-nghi-mua/approve" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn phê duyệt chứng từ này không?');">
+                    <?= \App\Core\Csrf::field() ?>
+                    <input type="hidden" name="maDeNghi" value="<?= $maDN ?>">
+                    <button type="submit" class="btn btn-success btn-sm">
+                        <i class="bi bi-check2-circle me-1"></i> Phê duyệt
+                    </button>
+                </form>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 </div>
 
 <!-- MODAL HỦY ĐỀ NGHỊ -->
@@ -238,7 +258,7 @@ switch ($proposal['trangThai']) {
             <span class="fw-bold text-danger"><i class="bi bi-exclamation-triangle me-1"></i> Xác nhận hủy đề nghị mua</span>
             <button type="button" class="btn-close" onclick="hideCancelModal()"></button>
         </div>
-        <form method="POST" action="?route=de-nghi-mua/cancel">
+        <form method="POST" action="?route=de-nghi-mua/cancel" onsubmit="return confirm('Bạn có chắc chắn muốn hủy đề nghị mua này không?');">
             <?= \App\Core\Csrf::field() ?>
             <input type="hidden" name="maDeNghi" value="<?= $maDN ?>">
             <div class="card-body p-3">
@@ -267,4 +287,27 @@ function hideCancelModal() {
     if (m) m.style.display = 'none';
 }
 </script>
+<?php endif; ?>
+
+<?php if ($proposal['trangThai'] === 'CHO_DUYET' && \App\Core\Auth::hasRole(['BGD'])): ?>
+<div id="bgdRejectDnmModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1050; align-items: center; justify-content: center;">
+    <div class="card shadow" style="width: 100%; max-width: 480px;">
+        <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-danger"><i class="bi bi-x-circle me-1"></i> Từ chối đề nghị mua NVL</span>
+            <button type="button" class="btn-close" onclick="document.getElementById('bgdRejectDnmModal').style.display='none'"></button>
+        </div>
+        <form method="POST" action="?route=de-nghi-mua/reject" onsubmit="return confirm('Bạn có chắc chắn muốn từ chối chứng từ này không?');">
+            <?= \App\Core\Csrf::field() ?>
+            <input type="hidden" name="maDeNghi" value="<?= $maDN ?>">
+            <div class="card-body p-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">Lý do từ chối <span class="text-danger">*</span></label>
+                <textarea name="lyDoTuChoi" class="form-control form-control-sm" rows="3" required placeholder="Nhập lý do từ chối đề nghị mua..."></textarea>
+            </div>
+            <div class="card-footer bg-light py-2 px-3 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('bgdRejectDnmModal').style.display='none'">Đóng</button>
+                <button type="submit" class="btn btn-danger btn-sm">Xác nhận từ chối</button>
+            </div>
+        </form>
+    </div>
+</div>
 <?php endif; ?>

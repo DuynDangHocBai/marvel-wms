@@ -114,7 +114,7 @@ echo "\n3. Kiểm tra lưu đề xuất mới, sinh mã & Rollback an toàn:\n";
 $db->beginTransaction();
 try {
     // Lưu đề xuất mới với case chuẩn
-    $maDeXuat = $repo->saveDeXuat($valChuan, 'NV002', 'TK003');
+    $maDeXuat = $repo->saveDeXuat($valChuan, 'NV002', 'TK_NVL03');
     assertCheck(!empty($maDeXuat), "Tạo thành công đề xuất mã: {$maDeXuat}");
     assertCheck((bool)preg_match('/^DXLH-\d{8}-\d{4}$/', $maDeXuat), 'Mã đề xuất đúng chuẩn DXLH-YYYYMMDD-NNNN');
 

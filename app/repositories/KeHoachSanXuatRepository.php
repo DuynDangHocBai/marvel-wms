@@ -7,6 +7,9 @@ use App\Services\NhatKyService;
 use PDO;
 use Exception;
 
+/**
+ * Repository truy vấn & xử lý giao dịch Kế hoạch sản xuất (Lập kế hoạch, Định mức BOM, Phê duyệt BGD).
+ */
 class KeHoachSanXuatRepository
 {
     private PDO $db;
@@ -87,10 +90,15 @@ class KeHoachSanXuatRepository
     public function getById(string $maKeHoach): ?array
     {
         $stmt = $this->db->prepare(
-            "SELECT kh.*, nv.hoTen AS tenNhanVienLap
+            "SELECT kh.*, nv.hoTen AS tenNhanVienLap,
+                    GROUP_CONCAT(DISTINCT CONCAT(xsx.maXuong, ' - ', xsx.tenXuong) ORDER BY xsx.maXuong SEPARATOR ', ') AS tenXuong,
+                    GROUP_CONCAT(DISTINCT NULLIF(TRIM(xsx.viTri), '') ORDER BY xsx.maXuong SEPARATOR ', ') AS viTriXuong
              FROM ke_hoach_san_xuat kh
              LEFT JOIN nhan_vien nv ON nv.maNhanVien = kh.maNhanVienLap
+             LEFT JOIN chi_tiet_ke_hoach_san_xuat ct ON ct.maKeHoach = kh.maKeHoach
+             LEFT JOIN xuong_san_xuat xsx ON xsx.maXuong = COALESCE(ct.maXuong, kh.maXuong)
              WHERE kh.maKeHoach = :maKeHoach
+             GROUP BY kh.maKeHoach
              LIMIT 1"
         );
         $stmt->execute(['maKeHoach' => $maKeHoach]);
@@ -104,7 +112,9 @@ class KeHoachSanXuatRepository
             "SELECT ct.id, ct.maSKU, m.tenHang, m.donViTinh,
                     ct.soLuongSanXuat, ct.soLuongDaGiaoLenh,
                     ct.soLuongSanXuat - ct.soLuongDaGiaoLenh AS soLuongConLai,
-                    ct.maXuong, xsx.tenXuong
+                    COALESCE(ct.maXuong, xsx.maXuong) AS maXuong,
+                    xsx.tenXuong,
+                    xsx.viTri AS viTriXuong
              FROM chi_tiet_ke_hoach_san_xuat ct
              JOIN mat_hang m ON m.maSKU = ct.maSKU
              LEFT JOIN xuong_san_xuat xsx
@@ -149,11 +159,30 @@ class KeHoachSanXuatRepository
     public function getAllWorkshops(): array
     {
         return $this->db->query(
-            "SELECT maXuong, tenXuong, viTri
+            "SELECT maXuong, tenXuong, maSKU, viTri, maKhoNVL
              FROM xuong_san_xuat
              WHERE trangThai = 'HOAT_DONG'
              ORDER BY maXuong"
         )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Lấy xưởng chuyên trách 1-1 theo mã thành phẩm.
+     */
+    public function getDedicatedWorkshopMap(): array
+    {
+        $rows = $this->db->query(
+            "SELECT maSKU, maXuong, tenXuong, viTri, maKhoNVL
+             FROM xuong_san_xuat
+             WHERE trangThai = 'HOAT_DONG'
+               AND maSKU IS NOT NULL"
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $map = [];
+        foreach ($rows as $row) {
+            $map[$row['maSKU']] = $row;
+        }
+        return $map;
     }
 
     /**
@@ -176,7 +205,9 @@ class KeHoachSanXuatRepository
                 mh.donViTinh,
                 ctdh.soLuong,
                 COALESCE(pb.daPhanBo, 0) AS daPhanBo,
-                ctdh.soLuong - COALESCE(pb.daPhanBo, 0) AS soLuongConLai
+                ctdh.soLuong - COALESCE(pb.daPhanBo, 0) AS soLuongConLai,
+                xsx.maXuong,
+                xsx.tenXuong
             FROM don_hang dh
             LEFT JOIN khach_hang kh
                 ON kh.maKhachHang = dh.maKhachHang
@@ -184,10 +215,16 @@ class KeHoachSanXuatRepository
                 ON ctdh.maDonHang = dh.maDonHang
             JOIN mat_hang mh
                 ON mh.maSKU = ctdh.maSKU
+            LEFT JOIN xuong_san_xuat xsx
+                ON xsx.maSKU = ctdh.maSKU
+               AND xsx.trangThai = 'HOAT_DONG'
             LEFT JOIN (
-                SELECT idChiTietDonHang, SUM(soLuongPhanBo) AS daPhanBo
-                FROM phan_bo_ke_hoach_don_hang
-                GROUP BY idChiTietDonHang
+                SELECT pb.idChiTietDonHang, SUM(pb.soLuongPhanBo) AS daPhanBo
+                FROM phan_bo_ke_hoach_don_hang pb
+                JOIN chi_tiet_ke_hoach_san_xuat ct ON ct.id = pb.idChiTietKeHoach
+                JOIN ke_hoach_san_xuat kh ON kh.maKeHoach = ct.maKeHoach
+                WHERE kh.trangThai <> 'TU_CHOI'
+                GROUP BY pb.idChiTietDonHang
             ) pb ON pb.idChiTietDonHang = ctdh.id
             WHERE dh.trangThai = 'CHO_SAN_XUAT'
               AND ctdh.soLuong > COALESCE(pb.daPhanBo, 0)
@@ -236,6 +273,15 @@ class KeHoachSanXuatRepository
             throw new Exception('Vui lòng chọn ít nhất một đơn hàng.');
         }
 
+        $ngayBatDau = trim((string) ($data['ngayBatDau'] ?? ''));
+        $ngayHoanThanh = trim((string) ($data['ngayHoanThanh'] ?? ''));
+        if ($ngayBatDau === '' || $ngayHoanThanh === '') {
+            throw new Exception('Vui lòng nhập đầy đủ ngày bắt đầu và ngày hoàn thành.');
+        }
+        if (strtotime($ngayHoanThanh) < strtotime($ngayBatDau)) {
+            throw new Exception('Ngày hoàn thành phải bằng hoặc sau ngày bắt đầu.');
+        }
+
         $hasOuterTx = $this->db->inTransaction();
 
         if (!$hasOuterTx) {
@@ -251,7 +297,10 @@ class KeHoachSanXuatRepository
                            ctdh.soLuong - COALESCE((
                                SELECT SUM(pb.soLuongPhanBo)
                                FROM phan_bo_ke_hoach_don_hang pb
+                               JOIN chi_tiet_ke_hoach_san_xuat ct ON ct.id = pb.idChiTietKeHoach
+                               JOIN ke_hoach_san_xuat kh ON kh.maKeHoach = ct.maKeHoach
                                WHERE pb.idChiTietDonHang = ctdh.id
+                                 AND kh.trangThai <> 'TU_CHOI'
                            ), 0) AS soLuongConLai
                     FROM chi_tiet_don_hang ctdh
                     JOIN don_hang dh ON dh.maDonHang = ctdh.maDonHang
@@ -268,6 +317,7 @@ class KeHoachSanXuatRepository
                 throw new Exception('Không tìm thấy dòng sản phẩm hợp lệ trong các đơn hàng đã chọn.');
             }
 
+            $dedicatedWorkshops = $this->getDedicatedWorkshopMap();
             $itemsBySku = [];
             foreach ($lines as $line) {
                 $remaining = (float) $line['soLuongConLai'];
@@ -277,22 +327,26 @@ class KeHoachSanXuatRepository
                 }
 
                 $sku = $line['maSKU'];
+                $dedicated = $dedicatedWorkshops[$sku] ?? null;
 
-                if (empty($workshopsBySku[$sku])) {
-                    throw new Exception("Chưa chọn xưởng sản xuất cho sản phẩm {$sku}.");
+                if (!$dedicated || empty($dedicated['maXuong'])) {
+                    throw new Exception("Sản phẩm {$sku} chưa được cấu hình xưởng sản xuất chuyên trách (1-1).");
+                }
+
+                $assignedWorkshop = $dedicated['maXuong'];
+
+                // Nếu form gửi kèm mã xưởng khác với xưởng chuyên trách 1-1 thì chặn ngay
+                if (!empty($workshopsBySku[$sku]) && trim((string) $workshopsBySku[$sku]) !== $assignedWorkshop) {
+                    throw new Exception("Sản phẩm {$sku} chỉ được sản xuất tại xưởng chuyên trách {$assignedWorkshop}.");
                 }
 
                 if (!isset($itemsBySku[$sku])) {
                     $itemsBySku[$sku] = [
                         'maSKU' => $sku,
-                        'maXuong' => trim($workshopsBySku[$sku]),
+                        'maXuong' => $assignedWorkshop,
                         'soLuongSanXuat' => 0,
                         'allocations' => []
                     ];
-                }
-
-                if ($itemsBySku[$sku]['maXuong'] !== trim($workshopsBySku[$sku])) {
-                    throw new Exception("Sản phẩm {$sku} đang được gán nhiều xưởng khác nhau.");
                 }
 
                 $itemsBySku[$sku]['soLuongSanXuat'] += $remaining;
@@ -303,7 +357,7 @@ class KeHoachSanXuatRepository
             }
 
             if (!$itemsBySku) {
-                throw new Exception('Các đơn hàng đã chọn không còn số lượng có thể lập kế hoạch.');
+                throw new Exception('Các đơn hàng đã chọn không còn số lượng (> 0) có thể lập kế hoạch.');
             }
 
             // Kiểm tra các xưởng được chọn đang hoạt động.
@@ -437,6 +491,158 @@ class KeHoachSanXuatRepository
                 $this->db->rollBack();
             }
 
+            throw $e;
+        }
+    }
+
+    /**
+     * BGD phê duyệt kế hoạch sản xuất (CHO_DUYET -> DA_DUYET).
+     */
+    public function approvePlan(string $maKeHoach, string $nguoiDuyet, ?string $maTaiKhoan = null): void
+    {
+        $hasOuterTx = $this->db->inTransaction();
+        if (!$hasOuterTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $stmt = $this->db->prepare("SELECT * FROM ke_hoach_san_xuat WHERE maKeHoach = :id FOR UPDATE");
+            $stmt->execute(['id' => $maKeHoach]);
+            $plan = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$plan) {
+                throw new Exception("Không tìm thấy kế hoạch sản xuất {$maKeHoach}.");
+            }
+            if ($plan['trangThai'] !== 'CHO_DUYET') {
+                throw new Exception("Kế hoạch {$maKeHoach} đang ở trạng thái {$plan['trangThai']}, không thể phê duyệt.");
+            }
+
+            $upd = $this->db->prepare(
+                "UPDATE ke_hoach_san_xuat
+                 SET trangThai = 'DA_DUYET',
+                     nguoiDuyet = :nguoiDuyet,
+                     ngayDuyet = NOW(),
+                     lyDoTuChoi = NULL
+                 WHERE maKeHoach = :id"
+            );
+            $upd->execute(['nguoiDuyet' => $nguoiDuyet, 'id' => $maKeHoach]);
+
+            NhatKyService::ghi(
+                $maTaiKhoan,
+                'ke-hoach-san-xuat',
+                'PHE_DUYET',
+                "Ban Giám Đốc phê duyệt kế hoạch sản xuất {$maKeHoach}.",
+                ['trangThai' => $plan['trangThai']],
+                ['trangThai' => 'DA_DUYET', 'nguoiDuyet' => $nguoiDuyet]
+            );
+
+            if (!$hasOuterTx) {
+                $this->db->commit();
+            }
+        } catch (\Throwable $e) {
+            if (!$hasOuterTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * BGD từ chối kế hoạch sản xuất (CHO_DUYET -> TU_CHOI).
+     */
+    public function rejectPlan(string $maKeHoach, string $nguoiDuyet, string $lyDoTuChoi, ?string $maTaiKhoan = null): void
+    {
+        $lyDoTuChoi = trim($lyDoTuChoi);
+        if ($lyDoTuChoi === '') {
+            throw new Exception('Vui lòng nhập lý do từ chối kế hoạch sản xuất.');
+        }
+
+        $hasOuterTx = $this->db->inTransaction();
+        if (!$hasOuterTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $stmt = $this->db->prepare("SELECT * FROM ke_hoach_san_xuat WHERE maKeHoach = :id FOR UPDATE");
+            $stmt->execute(['id' => $maKeHoach]);
+            $plan = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$plan) {
+                throw new Exception("Không tìm thấy kế hoạch sản xuất {$maKeHoach}.");
+            }
+            if ($plan['trangThai'] !== 'CHO_DUYET') {
+                throw new Exception("Kế hoạch {$maKeHoach} đang ở trạng thái {$plan['trangThai']}, không thể từ chối.");
+            }
+
+            $upd = $this->db->prepare(
+                "UPDATE ke_hoach_san_xuat
+                 SET trangThai = 'TU_CHOI',
+                     nguoiDuyet = :nguoiDuyet,
+                     ngayDuyet = NOW(),
+                     lyDoTuChoi = :lyDo
+                 WHERE maKeHoach = :id"
+            );
+            $upd->execute(['nguoiDuyet' => $nguoiDuyet, 'lyDo' => $lyDoTuChoi, 'id' => $maKeHoach]);
+
+            // Giải phóng phân bổ đơn hàng gắn với kế hoạch bị từ chối để có thể lập kế hoạch lại
+            $affectedOrdersStmt = $this->db->prepare(
+                "SELECT DISTINCT ctdh.maDonHang
+                 FROM phan_bo_ke_hoach_don_hang pb
+                 JOIN chi_tiet_ke_hoach_san_xuat ct ON ct.id = pb.idChiTietKeHoach
+                 JOIN chi_tiet_don_hang ctdh ON ctdh.id = pb.idChiTietDonHang
+                 WHERE ct.maKeHoach = :id"
+            );
+            $affectedOrdersStmt->execute(['id' => $maKeHoach]);
+            $affectedOrders = $affectedOrdersStmt->fetchAll(PDO::FETCH_COLUMN);
+
+            $delPbStmt = $this->db->prepare(
+                "DELETE pb
+                 FROM phan_bo_ke_hoach_don_hang pb
+                 JOIN chi_tiet_ke_hoach_san_xuat ct ON ct.id = pb.idChiTietKeHoach
+                 WHERE ct.maKeHoach = :id"
+            );
+            $delPbStmt->execute(['id' => $maKeHoach]);
+
+            if (!empty($affectedOrders)) {
+                $checkActiveStmt = $this->db->prepare(
+                    "SELECT COUNT(*)
+                     FROM phan_bo_ke_hoach_don_hang pb
+                     JOIN chi_tiet_ke_hoach_san_xuat ct ON ct.id = pb.idChiTietKeHoach
+                     JOIN ke_hoach_san_xuat kh ON kh.maKeHoach = ct.maKeHoach
+                     JOIN chi_tiet_don_hang ctdh ON ctdh.id = pb.idChiTietDonHang
+                     WHERE ctdh.maDonHang = :maDonHang
+                       AND kh.trangThai IN ('CHO_DUYET', 'DA_DUYET')"
+                );
+                $restoreOrderStmt = $this->db->prepare(
+                    "UPDATE don_hang
+                     SET trangThai = 'CHO_SAN_XUAT'
+                     WHERE maDonHang = :maDonHang
+                       AND trangThai <> 'CHO_SAN_XUAT'"
+                );
+                foreach ($affectedOrders as $maDonHang) {
+                    $checkActiveStmt->execute(['maDonHang' => $maDonHang]);
+                    if ((int) $checkActiveStmt->fetchColumn() === 0) {
+                        $restoreOrderStmt->execute(['maDonHang' => $maDonHang]);
+                    }
+                }
+            }
+
+            NhatKyService::ghi(
+                $maTaiKhoan,
+                'ke-hoach-san-xuat',
+                'TU_CHOI',
+                "Ban Giám Đốc từ chối kế hoạch sản xuất {$maKeHoach}: {$lyDoTuChoi}",
+                ['trangThai' => $plan['trangThai']],
+                ['trangThai' => 'TU_CHOI', 'nguoiDuyet' => $nguoiDuyet, 'lyDoTuChoi' => $lyDoTuChoi]
+            );
+
+            if (!$hasOuterTx) {
+                $this->db->commit();
+            }
+        } catch (\Throwable $e) {
+            if (!$hasOuterTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
             throw $e;
         }
     }

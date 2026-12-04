@@ -39,8 +39,8 @@ switch ($proposal['trangThai']) {
         <div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-1 small">
-                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
-                    <li class="breadcrumb-item"><a href="?route=hang-loi/index" class="text-decoration-none">Đề xuất xử lý</a></li>
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kiểm định &amp; Xử lý</a></li>
+                    <li class="breadcrumb-item"><a href="?route=hang-loi/index" class="text-decoration-none">Đề xuất xử lý hàng lỗi</a></li>
                     <li class="breadcrumb-item active" aria-current="page"><?= $maDX ?></li>
                 </ol>
             </nav>
@@ -49,42 +49,19 @@ switch ($proposal['trangThai']) {
         </div>
         <div class="d-flex gap-2 align-items-center">
             <span class="badge <?= $badgeClass ?> px-3 py-2"><?= htmlspecialchars($badgeText) ?></span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> In phiếu
+            </button>
             <a href="?route=hang-loi/index" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
             </a>
         </div>
     </div>
 
-    <!-- 2 THẺ KPI -->
-    <div class="row g-3 mb-3">
-        <div class="col-md-6">
-            <div class="card shadow-sm border-0 border-start border-danger border-4">
-                <div class="card-body p-3">
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-                        <i class="bi bi-cash-stack text-danger me-1"></i> TỔNG GIÁ TRỊ HÀNG LỖI HỎNG
-                    </small>
-                    <h3 class="fw-bold text-danger mb-1"><?= formatSo($tongGiaTri, true) ?></h3>
-                    <small class="text-muted">Thiệt hại dự kiến / Giá trị hàng xử lý</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6">
-            <div class="card shadow-sm border-0 border-start border-primary border-4">
-                <div class="card-body p-3">
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-                        <i class="bi bi-box-seam text-primary me-1"></i> SỐ MẶT HÀNG TRONG ĐỀ XUẤT
-                    </small>
-                    <h3 class="fw-bold text-dark mb-1"><?= count($details) ?> SKU</h3>
-                    <small class="text-muted">Phương án: <?= $proposal['phuongAn'] === 'TIEU_HUY' ? 'Tiêu hủy' : 'Trả lại nhà cung cấp' ?></small>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- THÔNG TIN CHUNG -->
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom">
-            <span class="fw-bold text-primary small"><i class="bi bi-info-circle me-1"></i> THÔNG TIN CHUNG ĐỀ XUẤT</span>
+            <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-info-circle me-1" style="color: #1d4ed8;"></i> Thông tin chung</span>
         </div>
         <div class="card-body p-3">
             <div class="row g-3">
@@ -123,7 +100,7 @@ switch ($proposal['trangThai']) {
     <!-- CHI TIẾT MẶT HÀNG -->
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom">
-            <span class="fw-bold text-dark small"><i class="bi bi-list-task me-1"></i> CHI TIẾT MẶT HÀNG XỬ LÝ</span>
+            <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-list-task me-1"></i> Chi tiết mặt hàng xử lý</span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -173,4 +150,42 @@ switch ($proposal['trangThai']) {
             </div>
         </div>
     </div>
+
+    <?php if (in_array($proposal['trangThai'], ['CHO_XU_LY', 'CHO_BGD_DUYET'], true) && \App\Core\Auth::hasRole(['BGD'])): ?>
+        <div class="d-flex justify-content-end gap-2 mt-3">
+            <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('bgdRejectHlModal').style.display='flex'">
+                <i class="bi bi-x-circle me-1"></i> Từ chối
+            </button>
+            <form method="POST" action="?route=hang-loi/approve" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn phê duyệt chứng từ này không?');">
+                <?= \App\Core\Csrf::field() ?>
+                <input type="hidden" name="maDeXuat" value="<?= $maDX ?>">
+                <button type="submit" class="btn btn-success btn-sm">
+                    <i class="bi bi-check2-circle me-1"></i> Phê duyệt
+                </button>
+            </form>
+        </div>
+    <?php endif; ?>
 </div>
+
+<?php if (in_array($proposal['trangThai'], ['CHO_XU_LY', 'CHO_BGD_DUYET'], true) && \App\Core\Auth::hasRole(['BGD'])): ?>
+<div id="bgdRejectHlModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1050; align-items: center; justify-content: center;">
+    <div class="card shadow" style="width: 100%; max-width: 480px;">
+        <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-danger"><i class="bi bi-x-circle me-1"></i> Từ chối đề xuất xử lý hàng lỗi</span>
+            <button type="button" class="btn-close" onclick="document.getElementById('bgdRejectHlModal').style.display='none'"></button>
+        </div>
+        <form method="POST" action="?route=hang-loi/reject" onsubmit="return confirm('Bạn có chắc chắn muốn từ chối chứng từ này không?');">
+            <?= \App\Core\Csrf::field() ?>
+            <input type="hidden" name="maDeXuat" value="<?= $maDX ?>">
+            <div class="card-body p-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">Lý do từ chối <span class="text-danger">*</span></label>
+                <textarea name="lyDoTuChoi" class="form-control form-control-sm" rows="3" required placeholder="Nhập lý do từ chối đề xuất xử lý..."></textarea>
+            </div>
+            <div class="card-footer bg-light py-2 px-3 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('bgdRejectHlModal').style.display='none'">Đóng</button>
+                <button type="submit" class="btn btn-danger btn-sm">Xác nhận từ chối</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>

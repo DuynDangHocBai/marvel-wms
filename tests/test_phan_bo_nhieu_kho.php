@@ -38,9 +38,9 @@ class MockRepo extends PhanBoRepository
     public function getAvailableLotsForSKU(string $sku, ?string $kho = null): array
     {
         $data = [
-            'NVL002' => [['maLo'=>'LO_BOT','maViTri'=>'VT_K01','maKho'=>'K001','ngayHetHan'=>'2026-12-20','tonKhaDungLo'=>5000]],
-            'NVL005' => [['maLo'=>'LO_BO','maViTri'=>'VT_K02','maKho'=>'K002','ngayHetHan'=>'2026-11-30','tonKhaDungLo'=>1500]],
-            'BB005' => [['maLo'=>'LO_HOP','maViTri'=>'VT_K04','maKho'=>'K004','ngayHetHan'=>null,'tonKhaDungLo'=>50000]],
+            'NVL002' => [['maLo'=>'LO_BOT','maViTri'=>'VT_K01','maKho'=>'K_NVL01','ngayHetHan'=>'2026-12-20','tonKhaDungLo'=>5000]],
+            'NVL005' => [['maLo'=>'LO_BO','maViTri'=>'VT_K02','maKho'=>'K_NVL02','ngayHetHan'=>'2026-11-30','tonKhaDungLo'=>1500]],
+            'BB005' => [['maLo'=>'LO_HOP','maViTri'=>'VT_K04','maKho'=>'K_NVL04','ngayHetHan'=>null,'tonKhaDungLo'=>50000]],
         ];
         $rows = $data[$sku] ?? [];
         return $kho === null ? $rows : array_values(array_filter($rows,fn($r)=> $r['maKho'] === $kho));
@@ -48,9 +48,9 @@ class MockRepo extends PhanBoRepository
     public function getTonKhoRow(string $lot,string $pos,bool $lock=false): ?array
     {
         $data = [
-            'LO_BOT|VT_K01' => ['maKho'=>'K001','maSKU'=>'NVL002','tonKhaDungLo'=>5000],
-            'LO_BO|VT_K02' => ['maKho'=>'K002','maSKU'=>'NVL005','tonKhaDungLo'=>1500],
-            'LO_HOP|VT_K04' => ['maKho'=>'K004','maSKU'=>'BB005','tonKhaDungLo'=>50000],
+            'LO_BOT|VT_K01' => ['maKho'=>'K_NVL01','maSKU'=>'NVL002','tonKhaDungLo'=>5000],
+            'LO_BO|VT_K02' => ['maKho'=>'K_NVL02','maSKU'=>'NVL005','tonKhaDungLo'=>1500],
+            'LO_HOP|VT_K04' => ['maKho'=>'K_NVL04','maSKU'=>'BB005','tonKhaDungLo'=>50000],
         ];
         if (!isset($data[$lot.'|'.$pos])) return null;
         return $data[$lot.'|'.$pos] + [
@@ -85,13 +85,13 @@ $plan=$service->suggestFEFO('LSX-TEST','AUTO');
 check(count($plan)===3,'AUTO gợi ý đủ 3 SKU từ ba kho');
 check(count(array_unique(array_column($plan,'maKho')))===3,'Các dòng giữ đúng mã kho');
 check($plan[0]['soLuongPhanBo']==4500 && $plan[1]['soLuongPhanBo']==1200 && $plan[2]['soLuongPhanBo']==30000,'Không vượt nhu cầu từng SKU');
-check(count($service->suggestFEFO('LSX-TEST','K001'))===1,'Chọn K001 chỉ có NVL002');
+check(count($service->suggestFEFO('LSX-TEST','K_NVL01'))===1,'Chọn K_NVL01 chỉ có NVL002');
 check($service->validateAllocation('LSX-TEST','AUTO',$plan)['valid'],'Kiểm tra nhiều kho được phép');
-check(!$service->validateAllocation('LSX-TEST','K001',$plan)['valid'],'Chặn lưu lô ở kho khác khi chọn một kho');
+check(!$service->validateAllocation('LSX-TEST','K_NVL01',$plan)['valid'],'Chặn lưu lô ở kho khác khi chọn một kho');
 $codes=$repo->createAllocationsMultiWarehouse('LSX-TEST',$plan,'NV002');
-check(count($codes)===3 && $codes[0]==='TEST-K001' && $codes[1]==='TEST-K002' && $codes[2]==='TEST-K004','Tạo 3 phiếu nguồn riêng biệt đúng kho');
+check(count($codes)===3 && $codes[0]==='TEST-K_NVL01' && $codes[1]==='TEST-K_NVL02' && $codes[2]==='TEST-K_NVL04','Tạo 3 phiếu nguồn riêng biệt đúng kho');
 check($pdo->commits===1 && !$pdo->inTransaction(),'Cả ba phiếu dùng chung một commit');
-$repo->failOn='K002';
+$repo->failOn='K_NVL02';
 $didThrow=false;
 try { $repo->createAllocationsMultiWarehouse('LSX-TEST',$plan,'NV002'); }
 catch(RuntimeException $e){$didThrow=true;}

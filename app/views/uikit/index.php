@@ -513,7 +513,7 @@ use App\Core\View;
         <span>Phím tắt nhanh: <span class="kbd">Ctrl + S</span> để Lưu · <span class="kbd">Esc</span> để Hủy</span>
     </div>
     <div style="display: flex; align-items: center; gap: 12px;">
-        <button type="button" class="btn btn-secondary">
+        <button type="button" class="btn btn-danger">
             Hủy bỏ
         </button>
         <button type="button" class="btn btn-secondary">
@@ -522,7 +522,7 @@ use App\Core\View;
         </button>
         <button type="button" class="btn btn-primary" data-hotkey-save onclick="alert('Đã kích hoạt hành động Lưu chứng từ!')">
             <i class="bi bi-check2-circle"></i>
-            Lưu chứng từ (Ctrl + S)
+            Lưu chứng từ
         </button>
     </div>
 </div>

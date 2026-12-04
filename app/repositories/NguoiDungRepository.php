@@ -3,7 +3,6 @@
 namespace App\Repositories;
 
 use App\Core\Database;
-use PDO;
 
 /**
  * Repository truy xuất dữ liệu tài khoản và nhân viên từ cơ sở dữ liệu.

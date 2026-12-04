@@ -132,141 +132,42 @@ switch ($inboundReq['trangThai']) {
 
         <div>
 
-            <nav *aria-label*="breadcrumb">
+            <nav aria-label="breadcrumb">
 
                 <ol class="breadcrumb mb-1 small">
 
-                    <li class="breadcrumb-item"><a href="?route=dieu-phoi/index" class="text-decoration-none">Kho
-                            vận</a></li>
+                    <li class="breadcrumb-item"><a href="?route=dieu-phoi/index" class="text-decoration-none">Kho vận</a></li>
 
-                    <li class="breadcrumb-item"><a href="?route=dieu-phoi/index" class="text-decoration-none">Điều phối
-                            nhập kho</a></li>
+                    <li class="breadcrumb-item"><a href="?route=dieu-phoi/index" class="text-decoration-none">Điều phối nhập kho</a></li>
 
-                    <li class="breadcrumb-item active" *aria-current*="page"><?= $maPN ?></li>
+                    <li class="breadcrumb-item active" aria-current="page"><?= $maPN ?></li>
 
                 </ol>
 
             </nav>
 
-            <h4 class="mb-0 fw-bold text-dark">Phiếu nhập kho: <?= $maPN ?></h4>
-
-            <small class="text-muted">Chi tiết lô hàng, chứng từ nguồn và kết quả kiểm định chất lượng QA/QC</small>
-
+            <h4 class="mb-0 fw-bold text-dark">Chi tiết điều phối nhập kho: <?= $maPN ?></h4>
         </div>
-
         <div class="d-flex gap-2 align-items-center">
-
             <span class="badge <?= $badgeClass ?> px-3 py-2"><?= htmlspecialchars($badgeText) ?></span>
-
+            <?php if (!empty($qcStatus['ready'])): ?>
+                <span class="badge bg-success px-2 py-2">Đạt QA/QC<?= !empty($qcStatus['code']) ? ' (' . $h($qcStatus['code']) . ')' : '' ?></span>
+            <?php else: ?>
+                <span class="badge bg-warning text-dark px-2 py-2">Chờ kiểm định QC</span>
+            <?php endif; ?>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i>In phiếu
+            </button>
             <a href="?route=dieu-phoi/index" class="btn btn-outline-secondary btn-sm">
-
-                <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
-
+                <i class="bi bi-arrow-left me-1"></i>Quay lại danh sách
             </a>
-
         </div>
-
     </div>
 
-
-
-    <?php if (isset($qcStatus)): ?>
-      <div class="alert <?= !empty($qcStatus['ready']) ? 'alert-success' : 'alert-warning' ?> small mt-3">
-        <strong>Kiểm định QC của PHIẾU NHẬP:</strong>
-        <?= $h($qcStatus['message'] ?? '') ?>
-        <?php if (!empty($qcStatus['code'])): ?>
-          <span class="ms-1">Mã QC: <?= $h($qcStatus['code']) ?></span>
-        <?php endif; ?>
-        <?php if (empty($qcStatus['ready']) && \App\Core\Auth::can('kiem-dinh-qc','create')): ?>
-          <a href="?route=kiem-dinh-qc/inspect&amp;kind=NHAP&amp;id=<?= rawurlencode((string)$inboundReq['maPhieuNhap']) ?>"
-             class="btn btn-sm btn-outline-warning ms-2">Kiểm định phiếu nhập</a>
-        <?php endif; ?>
-      </div>
-    <?php endif; ?>
-
-    <!-- 3 THẺ KPI -->
-
-    <div class="row g-3 mb-3">
-
-        <div class="col-md-4">
-
-            <div class="card shadow-sm border-0 border-start border-primary border-4">
-
-                <div class="card-body p-3">
-
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-
-                        <i class="bi bi-box-seam text-primary me-1"></i> TỔNG SỐ LƯỢNG HÀNG HÓA
-
-                    </small>
-
-                    <h3 class="fw-bold text-primary mb-1"><?= formatSo($tongSL) ?></h3>
-
-                    <small class="text-muted">Đơn vị lưu kho</small>
-
-                </div>
-
-            </div>
-
-        </div>
-
-        <div class="col-md-4">
-
-            <div class="card shadow-sm border-0 border-start border-info border-4">
-
-                <div class="card-body p-3">
-
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-
-                        <i class="bi bi-aspect-ratio text-info me-1"></i> TỔNG THỂ TÍCH CHIẾM CHỖ
-
-                    </small>
-
-                    <h3 class="fw-bold text-dark mb-1"><?= formatSo($tongVol) ?> m³</h3>
-
-                    <small class="text-muted">Dung tích ước tính trong kho</small>
-
-                </div>
-
-            </div>
-
-        </div>
-
-        <div class="col-md-4">
-
-            <div class="card shadow-sm border-0 border-start border-success border-4">
-
-                <div class="card-body p-3">
-
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-
-                        <i class="bi bi-tags text-success me-1"></i> SỐ MẶT HÀNG / LÔ
-
-                    </small>
-
-                    <h3 class="fw-bold text-success mb-1"><?= count($items) ?> dòng</h3>
-
-                    <small class="text-muted">Kho đích: <?= htmlspecialchars($inboundReq['tenKho']) ?></small>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-
-    <!-- THÔNG TIN CHUNG -->
-
+    <!-- Thông tin chung -->
     <div class="card shadow-sm border-0 mb-3">
-
         <div class="card-header bg-white py-2 px-3 border-bottom">
-
-            <span class="fw-bold text-primary small"><i class="bi bi-info-circle me-1"></i> THÔNG TIN CHUNG PHIẾU NHẬP
-                KHO</span>
-
+            <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-info-circle me-1"></i>Thông tin chung</span>
         </div>
 
         <div class="card-body p-3">
@@ -369,15 +270,10 @@ switch ($inboundReq['trangThai']) {
 
 
 
-    <!-- DANH SÁCH MẶT HÀNG -->
-
+    <!-- Danh sách hàng hóa -->
     <div class="card shadow-sm border-0 mb-3">
-
         <div class="card-header bg-white py-2 px-3 border-bottom">
-
-            <span class="fw-bold text-dark small"><i class="bi bi-list-task me-1"></i> DANH SÁCH MẶT HÀNG NHẬP KHO & KẾT
-                QUẢ KIỂM ĐỊNH QA/QC</span>
-
+            <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-list-task me-1"></i>Danh sách hàng hóa</span>
         </div>
 
         <div class="card-body p-0">
@@ -491,34 +387,18 @@ switch ($inboundReq['trangThai']) {
     <!-- CHI TIẾT PHÂN BỔ KHO / KỆ / TẦNG / Ô, LẤY TỪ LỆNH ĐIỀU PHỐI THỰC TẾ -->
     <div class="card shadow-sm border-0 mb-3" id="chi-tiet-phan-bo-ke">
         <div
-            class="card-header bg-white py-3 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <span class="fw-bold text-primary">
-                <i class="bi bi-grid-3x3-gap me-1"></i> CHI TIẾT PHÂN BỔ HÀNG VÀO KỆ / TẦNG / Ô
+            class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-bold small" style="color: #1e293b;">
+                <i class="bi bi-grid-3x3-gap me-1"></i>Chi tiết phân bổ vị trí lưu kho
             </span>
-            <span class="badge bg-primary px-3 py-2"><?= count($dispatchLines) ?> dòng vị trí</span>
+            <span class="badge rounded-pill bg-light text-secondary border"><?= count($dispatchLines) ?> dòng vị trí</span>
         </div>
         <div class="card-body p-3">
             <?php if (!$dispatchOrders): ?>
-                <div
-                    class="alert <?= ($inboundReq['trangThai'] ?? '') === 'DA_DIEU_PHOI' ? 'alert-warning' : 'alert-info' ?> mb-0 small">
-                    <i class="bi bi-info-circle me-1"></i>
-                    <?php if (($inboundReq['trangThai'] ?? '') === 'DA_DIEU_PHOI'): ?>
-                        Phiếu đang có trạng thái <strong>Đã điều phối</strong> nhưng không tìm thấy lệnh điều phối liên kết
-                        trong cơ sở dữ liệu.
-                        Vui lòng đối chiếu bảng <code>lenh_dieu_phoi_kho</code>; hệ thống không tự suy đoán vị trí hoặc số
-                        lượng.
-                    <?php else: ?>
-                        Phiếu nhập <strong><?= $maPN ?></strong> chưa có lệnh phân bổ vị trí. Kệ, tầng, ô và số lượng chỉ xuất
-                        hiện sau khi quản lý kho phát lệnh điều phối.
-                    <?php endif; ?>
+                <div class="text-muted small py-2">
+                    Phiếu nhập <strong><?= $maPN ?></strong> chưa có lệnh phân bổ vị trí.
                 </div>
             <?php else: ?>
-                <?php if (!$activeOrders): ?>
-                    <div class="alert alert-warning small mb-3">
-                        Mọi lệnh điều phối của phiếu này đã bị hủy; các vị trí bên dưới chỉ là lịch sử, không còn là vị trí cần
-                        xếp.
-                    </div>
-                <?php endif; ?>
                 <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
                     <span class="badge bg-light text-dark border py-2">Lệnh: <?= count($dispatchOrders) ?></span>
                     <span class="badge bg-light text-dark border py-2">Dòng phân bổ: <?= count($dispatchLines) ?></span>

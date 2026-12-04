@@ -22,12 +22,12 @@ $lyDo = $input['lyDo'] ?? '';
         <div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-1 small">
-                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
-                    <li class="breadcrumb-item"><a href="?route=hang-loi/index" class="text-decoration-none">Hàng lỗi hỏng</a></li>
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kiểm định &amp; Xử lý</a></li>
+                    <li class="breadcrumb-item"><a href="?route=hang-loi/index" class="text-decoration-none">Đề xuất xử lý hàng lỗi</a></li>
                     <li class="breadcrumb-item active" aria-current="page">Lập đề xuất mới</li>
                 </ol>
             </nav>
-            <h4 class="mb-0 fw-bold text-dark">Lập đề xuất xử lý hàng lỗi, hỏng</h4>
+            <h4 class="mb-0 fw-bold text-dark">Lập đề xuất xử lý hàng lỗi</h4>
             <small class="text-muted">Chọn các lô hàng hỏng, lỗi bao bì hoặc cận date để đề xuất tiêu hủy hoặc trả lại nhà cung cấp</small>
         </div>
         <div>
@@ -236,7 +236,8 @@ $lyDo = $input['lyDo'] ?? '';
         <!-- TOOLBAR BOTTOM -->
         <div class="card shadow-sm border-0 mt-3">
             <div class="card-body p-2 d-flex justify-content-between align-items-center bg-white rounded">
-                <a href="?route=hang-loi/index" class="btn btn-outline-secondary btn-sm">
+                <a href="?route=hang-loi/index" class="btn btn-danger btn-sm"
+                   onclick="return confirm('Bạn có chắc chắn muốn hủy bỏ thao tác này?')">
                     <i class="bi bi-x-circle me-1"></i> Hủy bỏ
                 </a>
                 <div class="d-flex gap-2">
@@ -244,7 +245,7 @@ $lyDo = $input['lyDo'] ?? '';
                         <i class="bi bi-calculator me-1"></i> Tổng hợp giá trị
                     </button>
                     <button type="button" class="btn btn-success btn-sm px-3" onclick="submitForm('save')">
-                        <i class="bi bi-check-lg me-1"></i> Lưu đề xuất (Ctrl + S)
+                        <i class="bi bi-check-lg me-1"></i> Lưu đề xuất
                     </button>
                 </div>
             </div>
@@ -310,6 +311,9 @@ function updateTotals() {
 }
 
 function submitForm(action) {
+    if (action === 'save' && !confirm('Xác nhận gửi đề xuất xử lý hàng lỗi hỏng này để chờ phê duyệt?')) {
+        return;
+    }
     document.getElementById('actionInput').value = action;
     document.getElementById('proposalForm').submit();
 }

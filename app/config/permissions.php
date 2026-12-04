@@ -23,10 +23,11 @@ return [
         ],
     ],
 
-    // Danh sách hành động thuộc nhóm XEM và GHI
+    // Danh sách hành động thuộc nhóm XEM và GHI và PHÊ DUYỆT (BGD)
     'action_types' => [
-        'view' => ['index', 'detail', 'show'],
-        'write' => ['create', 'store', 'update', 'cancel', 'delete', 'confirm', 'receive', 'edit'],
+        'view'    => ['index', 'detail', 'show', 'export', 'items-by-warehouse', 'xuat-nhap'],
+        'write'   => ['create', 'store', 'update', 'chenh-lech', 'cancel', 'delete', 'confirm', 'receive', 'edit', 'complete'],
+        'approve' => ['approve', 'reject'],
     ],
 
     // Ma trận phân quyền theo từng module
@@ -38,8 +39,9 @@ return [
             'group' => 'KE_HOACH',
             'icon' => 'bi-cart-plus',
             'default_url' => '?route=de-nghi-mua/index',
-            'view' => ['LKH', 'QLK', 'BGD'],
+            'view' => ['LKH', 'BGD'],
             'write' => ['LKH'],
+            'approve' => ['BGD'],
         ],
         // 2. Lập kế hoạch sản xuất
         'ke-hoach-san-xuat' => [
@@ -50,6 +52,17 @@ return [
             'default_url' => '?route=ke-hoach-san-xuat/index',
             'view'        => ['LKH', 'QLK', 'BGD'],
             'write'       => ['LKH'],
+            'approve'     => ['BGD'],
+        ],
+        // 2b. Tra cứu tiến độ kế hoạch sản xuất (UC 2.5.1 - Chỉ đọc)
+        'tien-do-ke-hoach' => [
+            'name'        => 'Tra cứu tiến độ kế hoạch sản xuất',
+            'description' => 'Tra cứu tiến độ thực hiện và tỷ lệ hoàn thành kế hoạch sản xuất (Chỉ đọc)',
+            'group'       => 'KE_HOACH',
+            'icon'        => 'bi-graph-up-arrow',
+            'default_url' => '?route=tien-do-ke-hoach/index',
+            'view'        => ['QLK', 'LKH', 'BGD', 'QTV'],
+            'write'       => [],
         ],
         // 2. Tạo lệnh sản xuất
         'lenh-san-xuat' => [
@@ -58,7 +71,7 @@ return [
             'group' => 'KE_HOACH',
             'icon' => 'bi-clipboard-data',
             'default_url' => '?route=lenh-san-xuat/index',
-            'view' => ['LKH', 'QLK', 'BGD'],
+            'view' => ['LKH', 'QLK'],
             'write' => ['LKH'],
         ],
 
@@ -69,7 +82,7 @@ return [
             'group' => 'KHO',
             'icon' => 'bi-pie-chart',
             'default_url' => '?route=phan-bo/index',
-            'view' => ['QLK', 'LKH', 'BGD'],
+            'view' => ['QLK'],
             'write' => ['QLK'],
         ],
 
@@ -80,8 +93,8 @@ return [
             'group' => 'KE_HOACH',
             'icon' => 'bi-file-earmark-plus',
             'default_url' => '?route=de-nghi-dieu-phoi/index',
-            'view' => ['LKH','QC','QLK','BGD'],
-            'write' => ['LKH'], // KHÔNG cấp quyền phát lệnh cho LKH. QC/QLK có route bảo vệ bằng vai trò.
+            'view' => ['LKH', 'QLK', 'BGD', 'QTV'],
+            'write' => ['LKH', 'QLK', 'QTV'],
         ],
 
         // QC xem hộp thư tất cả chứng từ, chỉ QC được lưu kết luận.
@@ -91,7 +104,7 @@ return [
             'group' => 'KHO',
             'icon' => 'bi-clipboard2-check',
             'default_url' => '?route=kiem-dinh-qc/index',
-            'view' => ['QC','QLK','BGD'],
+            'view' => ['QC'],
             'write' => ['QC'],
         ],
 
@@ -102,7 +115,7 @@ return [
             'group' => 'KHO',
             'icon' => 'bi-arrow-left-right',
             'default_url' => '?route=dieu-phoi/index',
-            'view' => ['QLK', 'BGD', 'QC'],
+            'view' => ['QLK'],
             'write' => ['QLK'],
         ],
 
@@ -113,8 +126,9 @@ return [
             'group' => 'KHO',
             'icon' => 'bi-clipboard-check',
             'default_url' => '?route=kiem-ke/index',
-            'view' => ['QLK', 'BGD'],
-            'write' => ['QLK'],
+            'view' => ['QLK', 'BGD', 'QTV'],
+            'write' => ['QLK', 'QTV'],
+            'approve' => ['BGD'],
         ],
 
         // 6. Đề xuất xử lý hàng lỗi hỏng
@@ -125,29 +139,30 @@ return [
             'icon' => 'bi-exclamation-triangle',
             'default_url' => '?route=hang-loi/index',
             'view' => ['QLK', 'QC', 'BGD'],
-            'write' => ['QLK'],
+            'write' => ['QLK', 'QC'],
+            'approve' => ['BGD'],
         ],
 
-        // 6c. Tìm kiếm đơn yêu cầu nhập kho (Cao Xuân Nguyên)
+        // 6c. Phiếu nhập kho
         'yeu-cau-nhap' => [
-            'name'        => 'Tìm kiếm đơn yêu cầu nhập',
-            'description' => 'Tra cứu đơn yêu cầu nhập kho theo mã, kho nhập, người yêu cầu, thời gian và trạng thái',
+            'name'        => 'Phiếu nhập kho',
+            'description' => 'Tra cứu, lập phiếu nhập kho, kiểm định chất lượng và cập nhật tồn kho',
             'group'       => 'KHO',
-            'icon'        => 'bi-search',
+            'icon'        => 'bi-box-arrow-in-down',
             'default_url' => '?route=yeu-cau-nhap/index',
-            'view'        => ['QLK', 'BGD'],
-            'write'       => [], // Use Case chỉ đọc
+            'view'        => ['LKH', 'QLK', 'NVK', 'BGD', 'QTV'],
+            'write'       => ['LKH', 'QLK', 'NVK', 'QTV'],
         ],
 
-        // 6d. Lập phiếu xuất kho (Cao Xuân Nguyên)
+        // 6d. Phiếu xuất kho
         'phieu-xuat' => [
-            'name'        => 'Lập phiếu xuất kho',
-            'description' => 'Lập phiếu xuất kho theo lệnh điều phối xuất và cập nhật số lượng tồn kho',
+            'name'        => 'Phiếu xuất kho',
+            'description' => 'Tra cứu, lập phiếu xuất kho theo FEFO/QC và cập nhật tồn kho',
             'group'       => 'KHO',
             'icon'        => 'bi-box-arrow-right',
             'default_url' => '?route=phieu-xuat/index',
-            'view'        => ['NVK', 'QLK', 'BGD'],
-            'write'       => ['NVK'],
+            'view'        => ['NVK', 'QLK', 'BGD', 'QTV'],
+            'write'       => ['NVK', 'QLK', 'QTV'],
         ],
 
         // 6b. Quản lý thông tin sản phẩm (UC 2.2.2)
@@ -157,7 +172,7 @@ return [
             'group' => 'KHO',
             'icon' => 'bi-boxes',
             'default_url' => '?route=products/index',
-            'view' => ['QLK', 'BGD', 'LKH'],
+            'view' => ['QLK', 'LKH', 'QC', 'NVK'],
             'write' => ['QLK'],
         ],
 
@@ -168,8 +183,8 @@ return [
             'group' => 'KHO',
             'icon' => 'bi-card-checklist',
             'default_url' => '?route=lenh-dieu-phoi/index',
-            'view' => ['NVK', 'QLK'],
-            'write' => ['NVK'], // NVK xác nhận nhận lệnh
+            'view' => ['NVK', 'QLK', 'BGD', 'QTV'],
+            'write' => ['NVK'], // Chỉ NVK được giao mới có quyền nhận lệnh và xác nhận nhập thực tế
         ],
 
         // 8. Quản lý tài khoản (Chỉ QTV)
@@ -200,7 +215,29 @@ return [
             'group'       => 'KHO',
             'icon'        => 'bi-search',
             'default_url' => '?route=tra-cuu-lo/index',
-            'view'        => ['LKH', 'QLK', 'BGD'],
+            'view'        => ['LKH', 'QLK', 'QC', 'NVK'],
+            'write'       => [],
+        ],
+
+        // Tra cứu lịch sử dịch chuyển kho (UC 2.1.1)
+        'giao-dich-kho' => [
+            'name'        => 'Lịch sử dịch chuyển kho',
+            'description' => 'Tra cứu lịch sử dịch chuyển kho theo mặt hàng, kho, vị trí, lô và thời gian',
+            'group'       => 'KHO',
+            'icon'        => 'bi-clock-history',
+            'default_url' => '?route=giao-dich-kho/index',
+            'view'        => ['QLK', 'LKH', 'NVK', 'BGD', 'QTV'],
+            'write'       => [],
+        ],
+
+        // Báo cáo giao dịch xuất nhập (Tổng hợp Xuất - Nhập - Tồn)
+        'bao-cao' => [
+            'name'        => 'Báo cáo giao dịch xuất nhập',
+            'description' => 'Báo cáo tổng hợp xuất - nhập - tồn theo mặt hàng và kho',
+            'group'       => 'KHO',
+            'icon'        => 'bi-bar-chart-line',
+            'default_url' => '?route=bao-cao/xuat-nhap',
+            'view'        => ['QLK', 'BGD', 'QTV'],
             'write'       => [],
         ],
     ],

@@ -15,63 +15,28 @@ $soLo = (int)($allocation['soLoHang'] ?? 0);
         <div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-1 small">
-                    <li class="breadcrumb-item"><a href="?route=phan-bo/index" class="text-decoration-none">Kho vận</a></li>
-                    <li class="breadcrumb-item"><a href="?route=phan-bo/index&tab=history" class="text-decoration-none">Phân bổ số lượng</a></li>
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item"><a href="?route=phan-bo/index" class="text-decoration-none">Phân bổ số lượng</a></li>
                     <li class="breadcrumb-item active" aria-current="page"><?= $maPB ?></li>
                 </ol>
             </nav>
-            <h4 class="mb-0 fw-bold text-dark">Phiếu phân bổ số lượng: <?= $maPB ?></h4>
-            <small class="text-muted">Chi tiết lô hàng, vị trí lưu trữ và số lượng nguyên vật liệu đã được giữ chỗ cho lệnh sản xuất</small>
+            <h1 class="h4 mb-0 fw-bold text-dark">Chi tiết phiếu phân bổ: <?= $maPB ?></h1>
         </div>
         <div class="d-flex gap-2 align-items-center">
             <span class="badge bg-success px-3 py-2">Hoàn thành</span>
-            <a href="?route=phan-bo/index&tab=history" class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-arrow-left me-1"></i> Quay lại
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> In phiếu
+            </button>
+            <a href="?route=phan-bo/index" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
             </a>
         </div>
     </div>
 
-    <!-- 3 THẺ KPI -->
-    <div class="row g-3 mb-3">
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-start border-primary border-4">
-                <div class="card-body p-3">
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-                        <i class="bi bi-box-seam text-primary me-1"></i> TỔNG SỐ LƯỢNG PHÂN BỔ
-                    </small>
-                    <h3 class="fw-bold text-primary mb-1"><?= formatSo($tongSL) ?></h3>
-                    <small class="text-muted">Đã chuyển sang trạng thái giữ chỗ theo lô</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-start border-info border-4">
-                <div class="card-body p-3">
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-                        <i class="bi bi-boxes text-info me-1"></i> SỐ LÔ HÀNG SỬ DỤNG
-                    </small>
-                    <h3 class="fw-bold text-dark mb-1"><?= $soLo ?> lô</h3>
-                    <small class="text-muted">Xuất từ kho <?= htmlspecialchars($allocation['tenKhoNguon'] ?? $allocation['maKhoNguon']) ?></small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-start border-success border-4">
-                <div class="card-body p-3">
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-                        <i class="bi bi-diagram-3 text-success me-1"></i> SỐ DÒNG PHÂN BỔ VỊ TRÍ
-                    </small>
-                    <h3 class="fw-bold text-success mb-1"><?= count($items) ?> vị trí</h3>
-                    <small class="text-muted">Tuân thủ nguyên tắc FEFO</small>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- THÔNG TIN CHUNG -->
+    <!-- Thông tin chung -->
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom">
-            <span class="fw-bold text-primary small"><i class="bi bi-info-circle me-1"></i> THÔNG TIN CHUNG PHIẾU PHÂN BỔ</span>
+            <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-info-circle me-1" style="color: #1d4ed8;"></i> Thông tin chung phiếu phân bổ</span>
         </div>
         <div class="card-body p-3">
             <div class="row g-3">
@@ -112,7 +77,7 @@ $soLo = (int)($allocation['soLoHang'] ?? 0);
     <!-- CHI TIẾT LÔ / VỊ TRÍ PHÂN BỔ -->
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom">
-            <span class="fw-bold text-dark small"><i class="bi bi-list-task me-1"></i> CHI TIẾT LÔ & VỊ TRÍ PHÂN BỔ</span>
+            <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-list-task me-1" style="color: #1d4ed8;"></i> Danh sách vị trí &amp; lô NVL phân bổ</span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">

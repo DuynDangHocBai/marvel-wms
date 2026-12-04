@@ -8,15 +8,112 @@ $currentModule = explode('/', $currentRoute)[0] ?? '';
 $workflowNotifications = $workflowNotifications ?? WorkflowNotificationService::forUser($user ?? []);
 $workflowItems = $workflowNotifications['items'] ?? [];
 $workflowTotal = (int) ($workflowNotifications['total'] ?? 0);
-$navGoodsCount = (int) ($workflowItems['lenh-san-xuat']['count'] ?? 0)
-    + (int) ($workflowItems['kiem-ke']['count'] ?? 0)
-    + (int) ($workflowItems['lenh-dieu-phoi']['count'] ?? 0);
-$navTransactionsCount = (int) ($workflowItems['de-nghi-mua']['count'] ?? 0)
-    + (int) ($workflowItems['dieu-phoi']['count'] ?? 0)
-    + (int) ($workflowItems['phan-bo']['count'] ?? 0)
-    + (int) ($workflowItems['de-nghi-dieu-phoi']['count'] ?? 0)
-    + (int) ($workflowItems['kiem-dinh-qc']['count'] ?? 0);
-$navReportsCount = (int) ($workflowItems['hang-loi']['count'] ?? 0);
+$navGroupsConfig = [
+    [
+        'key' => 'tong-quan',
+        'label' => 'Tổng quan',
+        'icon' => 'bi-speedometer2',
+        'activeModules' => ['dashboard'],
+        'items' => [
+            ['route' => 'dashboard/index', 'module' => 'dashboard', 'action' => 'index', 'icon' => 'bi-speedometer2', 'label' => 'Bảng điều khiển', 'public' => true],
+        ],
+    ],
+    [
+        'key' => 'hang-hoa',
+        'label' => 'Hàng hóa',
+        'icon' => 'bi-box-seam',
+        'activeModules' => ['products', 'tra-cuu-lo'],
+        'items' => [
+            ['route' => 'products/index', 'module' => 'products', 'action' => 'index', 'icon' => 'bi-grid-fill', 'label' => 'Danh mục sản phẩm & NVL'],
+            ['route' => 'tra-cuu-lo/index', 'module' => 'tra-cuu-lo', 'action' => 'index', 'icon' => 'bi-upc-scan', 'label' => 'Tra cứu thông tin theo lô'],
+        ],
+    ],
+    [
+        'key' => 'ke-hoach-sx',
+        'label' => 'Kế hoạch & Sản xuất',
+        'icon' => 'bi-calendar2-range',
+        'activeModules' => ['ke-hoach-san-xuat', 'tien-do-ke-hoach', 'de-nghi-mua', 'lenh-san-xuat', 'de-nghi-dieu-phoi'],
+        'items' => [
+            ['route' => 'ke-hoach-san-xuat/index', 'module' => 'ke-hoach-san-xuat', 'action' => 'index', 'icon' => 'bi-calendar2-range-fill', 'label' => 'Kế hoạch sản xuất', 'notifKey' => 'ke-hoach-san-xuat'],
+            ['route' => 'tien-do-ke-hoach/index', 'module' => 'tien-do-ke-hoach', 'action' => 'index', 'icon' => 'bi-graph-up-arrow', 'label' => 'Tra cứu tiến độ kế hoạch sản xuất', 'roles' => ['QLK', 'LKH', 'BGD', 'QTV']],
+            ['route' => 'de-nghi-mua/index', 'module' => 'de-nghi-mua', 'action' => 'index', 'icon' => 'bi-cart-plus-fill', 'label' => 'Đề nghị mua nguyên vật liệu', 'notifKey' => 'de-nghi-mua'],
+            ['route' => 'lenh-san-xuat/index', 'module' => 'lenh-san-xuat', 'action' => 'index', 'icon' => 'bi-gear-fill', 'label' => 'Lệnh sản xuất', 'notifKey' => 'lenh-san-xuat'],
+            ['route' => 'de-nghi-dieu-phoi/index', 'module' => 'de-nghi-dieu-phoi', 'action' => 'index', 'icon' => 'bi-file-earmark-check-fill', 'label' => 'Đề nghị nhập kho & điều phối', 'notifKey' => 'de-nghi-dieu-phoi', 'roles' => ['LKH']],
+            ['route' => 'yeu-cau-nhap/index', 'module' => 'yeu-cau-nhap', 'action' => 'index', 'icon' => 'bi-box-arrow-in-down', 'label' => 'Phiếu nhập kho', 'roles' => ['LKH']],
+        ],
+    ],
+    [
+        'key' => 'kho-van',
+        'label' => 'Kho vận',
+        'icon' => 'bi-truck',
+        'activeModules' => ['phan-bo', 'dieu-phoi', 'de-nghi-dieu-phoi', 'lenh-dieu-phoi', 'yeu-cau-nhap', 'phieu-xuat', 'giao-dich-kho'],
+        'items' => [
+            ['route' => 'giao-dich-kho/index', 'module' => 'giao-dich-kho', 'action' => 'index', 'icon' => 'bi-clock-history', 'label' => 'Lịch sử dịch chuyển kho', 'roles' => ['QLK', 'NVK']],
+            ['route' => 'phan-bo/index', 'module' => 'phan-bo', 'action' => 'index', 'icon' => 'bi-pie-chart-fill', 'label' => 'Phân bổ số lượng', 'notifKey' => 'phan-bo'],
+            ['route' => 'dieu-phoi/index', 'module' => 'dieu-phoi', 'action' => 'index', 'icon' => 'bi-arrow-repeat', 'label' => 'Điều phối nhập kho & Sức chứa', 'notifKey' => 'dieu-phoi', 'exactRoute' => true],
+            ['route' => 'lenh-dieu-phoi/index', 'module' => 'lenh-dieu-phoi', 'action' => 'index', 'icon' => 'bi-card-checklist', 'label' => 'Lệnh điều phối được giao', 'notifKey' => 'lenh-dieu-phoi'],
+            ['route' => 'dieu-phoi/zones', 'module' => 'dieu-phoi', 'action' => 'zones', 'icon' => 'bi-geo-alt-fill', 'label' => 'Quản lý vị trí lưu kho', 'exactRoute' => true],
+            ['route' => 'yeu-cau-nhap/index', 'module' => 'yeu-cau-nhap', 'action' => 'index', 'icon' => 'bi-box-arrow-in-down', 'label' => 'Phiếu nhập kho'],
+            ['route' => 'phieu-xuat/index', 'module' => 'phieu-xuat', 'action' => 'index', 'icon' => 'bi-box-arrow-right', 'label' => 'Phiếu xuất kho'],
+        ],
+    ],
+    [
+        'key' => 'kiem-dinh-xu-ly',
+        'label' => 'Kiểm định & Xử lý',
+        'icon' => 'bi-shield-check',
+        'activeModules' => ['kiem-dinh-qc', 'hang-loi', 'kiem-ke'],
+        'items' => [
+            ['route' => 'kiem-dinh-qc/index', 'module' => 'kiem-dinh-qc', 'action' => 'index', 'icon' => 'bi-clipboard2-check', 'label' => 'Kiểm định chất lượng QA/QC', 'notifKey' => 'kiem-dinh-qc'],
+            ['route' => 'hang-loi/index', 'module' => 'hang-loi', 'action' => 'index', 'icon' => 'bi-exclamation-octagon', 'label' => 'Đề xuất xử lý hàng lỗi', 'notifKey' => 'hang-loi'],
+            ['route' => 'kiem-ke/index', 'module' => 'kiem-ke', 'action' => 'index', 'icon' => 'bi-clipboard-check', 'label' => 'Kiểm kê & Chênh lệch kho', 'notifKey' => 'kiem-ke'],
+        ],
+    ],
+    [
+        'key' => 'bao-cao',
+        'label' => 'Báo cáo',
+        'icon' => 'bi-bar-chart-line',
+        'activeModules' => ['bao-cao'],
+        'items' => [
+            ['route' => 'kiem-ke/index', 'module' => 'kiem-ke', 'action' => 'index', 'icon' => 'bi-file-earmark-spreadsheet', 'label' => 'Báo cáo kiểm kê tồn kho', 'roles' => ['BGD', 'QLK']],
+            ['route' => 'hang-loi/index', 'module' => 'hang-loi', 'action' => 'index', 'icon' => 'bi-exclamation-triangle', 'label' => 'Báo cáo hàng lỗi hỏng', 'roles' => ['BGD', 'QLK']],
+            ['route' => 'bao-cao/xuat-nhap', 'module' => 'bao-cao', 'action' => 'xuat-nhap', 'icon' => 'bi-journal-bookmark', 'label' => 'Báo cáo giao dịch xuất nhập', 'roles' => ['QLK', 'BGD', 'QTV']],
+            ['route' => 'nhat-ky/index', 'module' => 'nhat-ky', 'action' => 'index', 'icon' => 'bi-journal-check', 'label' => 'Lịch sử phê duyệt & Nhật ký', 'roles' => ['BGD']],
+        ],
+    ],
+    [
+        'key' => 'he-thong',
+        'label' => 'Hệ thống',
+        'icon' => 'bi-gear',
+        'activeModules' => ['tai-khoan', 'nhat-ky'],
+        'items' => [
+            ['route' => 'tai-khoan/index', 'module' => 'tai-khoan', 'action' => 'index', 'icon' => 'bi-people-fill', 'label' => 'Quản lý tài khoản & Phân quyền', 'roles' => ['QTV']],
+            ['route' => 'nhat-ky/index', 'module' => 'nhat-ky', 'action' => 'index', 'icon' => 'bi-journal-text', 'label' => 'Nhật ký hệ thống', 'roles' => ['QTV']],
+        ],
+    ],
+];
+
+$visibleNavGroups = [];
+foreach ($navGroupsConfig as $group) {
+    $visibleItems = [];
+    $groupBadgeCount = 0;
+    foreach ($group['items'] as $item) {
+        if (empty($item['public']) && !Auth::can($item['module'], $item['action'])) {
+            continue;
+        }
+        if (!empty($item['roles']) && !in_array($user['vaiTro'] ?? '', $item['roles'], true)) {
+            continue;
+        }
+        $itemCount = !empty($item['notifKey']) ? (int) ($workflowItems[$item['notifKey']]['count'] ?? 0) : 0;
+        $item['badgeCount'] = $itemCount;
+        $groupBadgeCount += $itemCount;
+        $visibleItems[] = $item;
+    }
+    if (!empty($visibleItems)) {
+        $group['items'] = $visibleItems;
+        $group['badgeCount'] = $groupBadgeCount;
+        $visibleNavGroups[] = $group;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -25,6 +122,17 @@ $navReportsCount = (int) ($workflowItems['hang-loi']['count'] ?? 0);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($pageTitle ?? 'Hàng hóa') ?> - Marvel WMS</title>
+
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('marvel_wms_ui_theme') || 'soft';
+                document.documentElement.setAttribute('data-ui-theme', t === 'default' ? 'default' : 'soft');
+            } catch (e) {
+                document.documentElement.setAttribute('data-ui-theme', 'soft');
+            }
+        })();
+    </script>
 
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -39,6 +147,7 @@ $navReportsCount = (int) ($workflowItems['hang-loi']['count'] ?? 0);
 
     <!-- Stylesheet chuẩn xác 100% KiotViet -->
     <link rel="stylesheet" href="/marvel-wms/public/assets/css/kiotviet_style.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="/marvel-wms/public/assets/css/theme-soft.css?v=<?= time() ?>">
 </head>
 
 <body>
@@ -101,6 +210,14 @@ $navReportsCount = (int) ($workflowItems['hang-loi']['count'] ?? 0);
                 <i class="bi bi-gear"></i>
             </a>
 
+            <!-- Nút chuyển đổi giao diện Gốc <-> Mềm mại -->
+            <button type="button" id="kvThemeToggleBtn" class="kv-theme-toggle-btn me-1"
+                    title="Chuyển đổi giữa Giao diện mềm mại và Giao diện gốc"
+                    aria-label="Chuyển đổi chế độ giao diện">
+                <i class="bi bi-palette2"></i>
+                <span id="kvThemeToggleLabel">GD Mềm</span>
+            </button>
+
             <!-- User Menu -->
             <div class="kv-user-dropdown" title="Tài khoản: <?= htmlspecialchars($user['hoTen'] ?? 'Admin') ?>">
                 <span><?= htmlspecialchars($user['hoTen'] ?? 'Admin') ?></span>
@@ -118,152 +235,41 @@ $navReportsCount = (int) ($workflowItems['hang-loi']['count'] ?? 0);
          ==================================================================== -->
     <nav class="kv-navbar">
         <ul class="kv-nav-links">
-            <!-- 1. Tổng quan -->
-            <li class="kv-nav-tab <?= $currentModule === 'dashboard' ? 'active' : '' ?>">
-                <a href="?route=dashboard/index">
-                    <i class="bi bi-speedometer2"></i>
-                    <span>Tổng quan</span>
-                </a>
-            </li>
-
-            <!-- 2. Hàng hóa (Có Dropdown Menu xanh đậm) -->
-            <li
-                class="kv-nav-tab <?= in_array($currentModule, ['products', 'kiem-ke', 'lenh-san-xuat', 'ke-hoach-san-xuat'], true) ? 'active' : '' ?>">
-                <a href="?route=products/index">
-                    <i class="bi bi-box-seam"></i>
-                    <span>Hàng hóa</span>
-                    <?php if ($navGoodsCount > 0): ?>
-                        <span
-                            class="kv-task-count kv-task-count-nav"><?= $navGoodsCount > 99 ? '99+' : $navGoodsCount ?></span>
+            <?php foreach ($visibleNavGroups as $group): ?>
+                <?php
+                $isGroupActive = in_array($currentModule, $group['activeModules'], true);
+                $firstItemRoute = $group['items'][0]['route'];
+                $hasDropdown = count($group['items']) > 1;
+                ?>
+                <li class="kv-nav-tab <?= $isGroupActive ? 'active' : '' ?>">
+                    <a href="?route=<?= htmlspecialchars($firstItemRoute) ?>">
+                        <i class="bi <?= htmlspecialchars($group['icon']) ?>"></i>
+                        <span><?= htmlspecialchars($group['label']) ?></span>
+                        <?php if ($group['badgeCount'] > 0): ?>
+                            <span class="kv-task-count kv-task-count-nav"><?= $group['badgeCount'] > 99 ? '99+' : $group['badgeCount'] ?></span>
+                        <?php endif; ?>
+                    </a>
+                    <?php if ($hasDropdown): ?>
+                        <div class="kv-dropdown">
+                            <?php foreach ($group['items'] as $item): ?>
+                                <?php
+                                $isItemActive = !empty($item['exactRoute'])
+                                    ? ($currentRoute === $item['route'])
+                                    : ($currentModule === $item['module']);
+                                ?>
+                                <a href="?route=<?= htmlspecialchars($item['route']) ?>"
+                                    class="kv-dropdown-link <?= $isItemActive ? 'active' : '' ?>">
+                                    <i class="bi <?= htmlspecialchars($item['icon']) ?>"></i>
+                                    <span><?= htmlspecialchars($item['label']) ?></span>
+                                    <?php if ($item['badgeCount'] > 0): ?>
+                                        <span class="kv-task-count ms-1"><?= $item['badgeCount'] > 99 ? '99+' : $item['badgeCount'] ?></span>
+                                    <?php endif; ?>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
                     <?php endif; ?>
-                </a>
-                <!-- Dropdown chuẩn KiotViet hiển thị khi hover -->
-                <div class="kv-dropdown">
-                    <a href="?route=products/index"
-                        class="kv-dropdown-link <?= $currentRoute === 'products/index' ? 'active' : '' ?>">
-                        <i class="bi bi-grid-fill"></i>
-                        <span>Danh mục</span>
-                    </a>
-                    <a href="?route=ke-hoach-san-xuat/index"
-                        class="kv-dropdown-link <?= $currentModule === 'ke-hoach-san-xuat' ? 'active' : '' ?>">
-                        <i class="bi bi-calendar2-range-fill"></i>
-                        <span>Kế hoạch SX</span>
-                    </a>
-                    <a href="?route=lenh-san-xuat/index"
-                        class="kv-dropdown-link <?= $currentModule === 'lenh-san-xuat' ? 'active' : '' ?>">
-                        <i class="bi bi-gear-fill"></i>
-                        <span>Lệnh sản xuất</span>
-                    </a>
-                    <a href="?route=kiem-ke/index"
-                        class="kv-dropdown-link <?= $currentModule === 'kiem-ke' ? 'active' : '' ?>">
-                        <i class="bi bi-clipboard-check"></i>
-                        <span>Kiểm kho</span>
-                    </a>
-                    <a href="?route=products/index&tab=price" class="kv-dropdown-link">
-                        <i class="bi bi-tag-fill"></i>
-                        <span>Thiết lập giá</span>
-                    </a>
-                </div>
-            </li>
-
-            <!-- 3. Giao dịch -->
-            <li
-                class="kv-nav-tab <?= in_array($currentModule, ['de-nghi-mua', 'de-nghi-dieu-phoi', 'dieu-phoi', 'phan-bo', 'kiem-dinh-qc'], true) ? 'active' : '' ?>">
-                <a href="?route=de-nghi-mua/index">
-                    <i class="bi bi-arrow-left-right"></i>
-                    <span>Giao dịch</span>
-                    <?php if ($navTransactionsCount > 0): ?>
-                        <span
-                            class="kv-task-count kv-task-count-nav"><?= $navTransactionsCount > 99 ? '99+' : $navTransactionsCount ?></span>
-                    <?php endif; ?>
-                </a>
-                <div class="kv-dropdown">
-                    <a href="?route=de-nghi-mua/index" class="kv-dropdown-link">
-                        <i class="bi bi-cart-plus-fill"></i>
-                        <span>Đề nghị mua NVL</span>
-                    </a>
-                    <?php if (Auth::can('de-nghi-dieu-phoi', 'index')): ?>
-                    <a href="?route=de-nghi-dieu-phoi/index" class="kv-dropdown-link">
-                        <i class="bi bi-file-earmark-check-fill"></i>
-                        <span>Đề nghị nhập / Điều phối</span>
-                    </a>
-                    <?php endif; ?>
-                    <?php if (Auth::can('kiem-dinh-qc', 'index')): ?>
-                    <a href="?route=kiem-dinh-qc/index" class="kv-dropdown-link <?= $currentModule === 'kiem-dinh-qc' ? 'active' : '' ?>">
-                        <i class="bi bi-clipboard2-check"></i>
-                        <span>Phiếu chờ QC duyệt</span>
-                        <?php $pendingQc=(int)($workflowItems['kiem-dinh-qc']['count']??0); if($pendingQc>0): ?><span class="kv-task-count ms-1"><?= $pendingQc>99?'99+':$pendingQc ?></span><?php endif; ?>
-                    </a>
-                    <?php endif; ?>
-                    <a href="?route=dieu-phoi/index" class="kv-dropdown-link">
-                        <i class="bi bi-arrow-repeat"></i>
-                        <span>Điều phối nhập kho</span>
-                    </a>
-                    <a href="?route=phan-bo/index" class="kv-dropdown-link">
-                        <i class="bi bi-pie-chart-fill"></i>
-                        <span>Phân bổ số lượng</span>
-                    </a>
-                    <?php if (\App\Core\Auth::can('yeu-cau-nhap', 'index')): ?>
-                    <a href="?route=yeu-cau-nhap/index" class="kv-dropdown-link">
-                        <i class="bi bi-search"></i>
-                        <span>Tìm kiếm đơn yêu cầu nhập</span>
-                    </a>
-                    <?php endif; ?>
-                    <?php if (\App\Core\Auth::can('phieu-xuat', 'index')): ?>
-                    <a href="?route=phieu-xuat/index" class="kv-dropdown-link">
-                        <i class="bi bi-box-arrow-right"></i>
-                        <span>Lập phiếu xuất kho</span>
-                    </a>
-                    <?php endif; ?>
-                </div>
-            </li>
-
-            <!-- 4. Đối tác -->
-            <li
-                class="kv-nav-tab <?= in_array($currentModule, ['nha-cung-cap', 'khach-hang'], true) ? 'active' : '' ?>">
-                <a href="javascript:void(0)">
-                    <i class="bi bi-people"></i>
-                    <span>Đối tác</span>
-                </a>
-            </li>
-
-            <!-- 5. Nhân viên -->
-            <li class="kv-nav-tab <?= in_array($currentModule, ['tai-khoan', 'nhat-ky'], true) ? 'active' : '' ?>">
-                <a href="?route=tai-khoan/index">
-                    <i class="bi bi-person-badge"></i>
-                    <span>Nhân viên</span>
-                </a>
-            </li>
-
-            <!-- 6. Sổ quỹ -->
-            <li class="kv-nav-tab">
-                <a href="javascript:void(0)">
-                    <i class="bi bi-cash-coin"></i>
-                    <span>Sổ quỹ</span>
-                </a>
-            </li>
-
-            <!-- 7. Báo cáo -->
-            <li class="kv-nav-tab <?= in_array($currentModule, ['bao-cao', 'hang-loi'], true) ? 'active' : '' ?>">
-                <a href="?route=hang-loi/index">
-                    <i class="bi bi-bar-chart-line"></i>
-                    <span>Báo cáo</span>
-                    <?php if ($navReportsCount > 0): ?>
-                        <span
-                            class="kv-task-count kv-task-count-nav"><?= $navReportsCount > 99 ? '99+' : $navReportsCount ?></span>
-                    <?php endif; ?>
-                </a>
-                <div class="kv-dropdown">
-                    <a href="?route=hang-loi/index" class="kv-dropdown-link">
-                        <i class="bi bi-exclamation-octagon"></i>
-                        <span>Hàng lỗi hỏng</span>
-                    </a>
-                    <a href="?route=kiem-ke/index" class="kv-dropdown-link">
-                        <i class="bi bi-file-earmark-spreadsheet"></i>
-                        <span>Báo cáo tồn kho</span>
-                    </a>
-                </div>
-            </li>
+                </li>
+            <?php endforeach; ?>
         </ul>
     </nav>
 
@@ -290,6 +296,35 @@ $navReportsCount = (int) ($workflowItems['hang-loi']['count'] ?? 0);
     </footer>
 
     <script src="/marvel-wms/public/assets/js/app.js?v=<?= time() ?>"></script>
+    <script>
+        (function () {
+            var btn = document.getElementById('kvThemeToggleBtn');
+            var label = document.getElementById('kvThemeToggleLabel');
+            function syncUiThemeLabel() {
+                var current = document.documentElement.getAttribute('data-ui-theme') || 'soft';
+                if (label) {
+                    label.textContent = current === 'soft' ? 'GD Mềm' : 'GD Gốc';
+                }
+                if (btn) {
+                    btn.title = current === 'soft'
+                        ? 'Đang bật Giao diện mềm mại — Bấm để về Giao diện gốc'
+                        : 'Đang bật Giao diện gốc — Bấm để chuyển Giao diện mềm mại';
+                }
+            }
+            syncUiThemeLabel();
+            if (btn) {
+                btn.addEventListener('click', function () {
+                    var current = document.documentElement.getAttribute('data-ui-theme') || 'soft';
+                    var next = current === 'soft' ? 'default' : 'soft';
+                    document.documentElement.setAttribute('data-ui-theme', next);
+                    try {
+                        localStorage.setItem('marvel_wms_ui_theme', next);
+                    } catch (e) {}
+                    syncUiThemeLabel();
+                });
+            }
+        })();
+    </script>
 </body>
 
 </html>

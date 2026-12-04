@@ -136,7 +136,7 @@ $tonKhoTruoc = $db->query("SELECT COUNT(*) AS cnt, SUM(soLuongThucTe) AS total F
 // Test Case A: Lưu thất bại nếu biên bản không ở DANG_KIEM_KE (BBKK-2026-001 đã DA_DUYET)
 try {
     $db->beginTransaction();
-    $repo->saveCalculated('BBKK-2026-001', $res001, 'NV002', 'TK003');
+    $repo->saveCalculated('BBKK-2026-001', $res001, 'NV002', 'TK_NVL03');
     $db->rollBack();
     assertCheck(false, 'Chặn cập nhật biên bản không ở trạng thái DANG_KIEM_KE');
 } catch (\Throwable $e) {
@@ -151,7 +151,7 @@ $db->beginTransaction();
 try {
     $testMaBB = 'BBKK-TEST-QLK';
     $db->prepare("INSERT INTO bien_ban_kiem_ke (maBienBan, ngayKiemKe, maKho, maNhanVienLap, trangThai)
-                  VALUES (?, CURDATE(), 'K005', 'NV002', 'DANG_KIEM_KE')")->execute([$testMaBB]);
+                  VALUES (?, CURDATE(), 'K_NVL05', 'NV002', 'DANG_KIEM_KE')")->execute([$testMaBB]);
     $db->prepare("INSERT INTO chi_tiet_kiem_ke (maBienBan, maSKU, soLuongSoSach, soLuongThucTe, donGia)
                   VALUES (?, 'BK-QB-001', 100, 105, 32000)")->execute([$testMaBB]);
 
@@ -159,7 +159,7 @@ try {
     $calcResult = $svc->calculate($bbData);
     assertCheck($calcResult['valid'] === true, 'Test QLK: Dữ liệu tính hợp lệ');
 
-    $saveOk = $repo->saveCalculated($testMaBB, $calcResult, 'NV002', 'TK003');
+    $saveOk = $repo->saveCalculated($testMaBB, $calcResult, 'NV002', 'TK_NVL03');
     assertCheck($saveOk === true, 'Test QLK: Lưu thành công');
 
     $savedBB = $repo->findByMa($testMaBB);
@@ -179,7 +179,7 @@ $db->beginTransaction();
 try {
     $testMaBB = 'BBKK-TEST-BGD';
     $db->prepare("INSERT INTO bien_ban_kiem_ke (maBienBan, ngayKiemKe, maKho, maNhanVienLap, trangThai)
-                  VALUES (?, CURDATE(), 'K005', 'NV002', 'DANG_KIEM_KE')")->execute([$testMaBB]);
+                  VALUES (?, CURDATE(), 'K_NVL05', 'NV002', 'DANG_KIEM_KE')")->execute([$testMaBB]);
     // 500 hộp x 32000 = 16.000.000 đ (> 10tr)
     $db->prepare("INSERT INTO chi_tiet_kiem_ke (maBienBan, maSKU, soLuongSoSach, soLuongThucTe, donGia)
                   VALUES (?, 'BK-QB-001', 1000, 1500, 32000)")->execute([$testMaBB]);
@@ -187,7 +187,7 @@ try {
     $bbData = $repo->findByMa($testMaBB);
     $calcResult = $svc->calculate($bbData);
 
-    $saveOk = $repo->saveCalculated($testMaBB, $calcResult, 'NV002', 'TK003');
+    $saveOk = $repo->saveCalculated($testMaBB, $calcResult, 'NV002', 'TK_NVL03');
     assertCheck($saveOk === true, 'Test BGD: Lưu thành công');
 
     $savedBB = $repo->findByMa($testMaBB);

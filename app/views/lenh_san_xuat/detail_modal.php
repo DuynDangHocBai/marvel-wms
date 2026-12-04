@@ -51,7 +51,7 @@ switch ($order['trangThai']) {
         <div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-1 small">
-                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kế hoạch &amp; Sản xuất</a></li>
                     <li class="breadcrumb-item"><a href="?route=lenh-san-xuat/index" class="text-decoration-none">Lệnh sản xuất</a></li>
                     <li class="breadcrumb-item active" aria-current="page"><?= $maLSX ?></li>
                 </ol>
@@ -61,6 +61,9 @@ switch ($order['trangThai']) {
         </div>
         <div class="d-flex gap-2 align-items-center">
             <span class="badge <?= $badgeClass ?> px-3 py-2"><?= htmlspecialchars($badgeText) ?></span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> In phiếu
+            </button>
             <a href="?route=lenh-san-xuat/index" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
             </a>
@@ -253,17 +256,6 @@ switch ($order['trangThai']) {
         </div>
     </div>
 
-    <!-- TOOLBAR BOTTOM -->
-    <div class="card shadow-sm border-0 mt-3">
-        <div class="card-body p-2 d-flex justify-content-between align-items-center bg-white rounded">
-            <a href="?route=lenh-san-xuat/index" class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách (Esc)
-            </a>
-            <button type="button" class="btn btn-outline-primary btn-sm" onclick="window.print()">
-                <i class="bi bi-printer me-1"></i> In lệnh sản xuất
-            </button>
-        </div>
-    </div>
 </div>
 
 <script>

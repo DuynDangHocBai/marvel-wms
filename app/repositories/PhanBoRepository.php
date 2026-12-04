@@ -52,6 +52,76 @@ class PhanBoRepository
     }
 
     /**
+     * Danh sách hợp nhất Phân bổ số lượng (Chờ phân bổ lên đầu, tiếp theo Hoàn thành).
+     */
+    public function getUnifiedList(array $filters = []): array
+    {
+        $keyword   = trim((string)($filters['keyword'] ?? ''));
+        $maKho     = trim((string)($filters['maKho'] ?? ''));
+        $trangThai = trim((string)($filters['trangThai'] ?? ''));
+        $tuNgay    = trim((string)($filters['tuNgay'] ?? ''));
+        $denNgay   = trim((string)($filters['denNgay'] ?? ''));
+
+        $rows = [];
+
+        if ($trangThai === '' || $trangThai === 'CHO_PHAN_BO') {
+            if ($maKho === '') {
+                $pending = $this->getPendingOrders($keyword !== '' ? $keyword : null);
+                foreach ($pending as $p) {
+                    $ngay = (string)($p['ngayLap'] ?? '');
+                    $dateOnly = $ngay !== '' ? substr($ngay, 0, 10) : '';
+                    if ($tuNgay !== '' && $dateOnly !== '' && $dateOnly < $tuNgay) continue;
+                    if ($denNgay !== '' && $dateOnly !== '' && $dateOnly > $denNgay) continue;
+                    $rows[] = [
+                        'rowType'       => 'PENDING',
+                        'maChungTu'     => 'Chờ lập phiếu',
+                        'maLenhSX'      => $p['maLenhSX'],
+                        'maKeHoach'     => $p['maKeHoach'] ?? '',
+                        'tenXuong'      => $p['tenXuong'] ?? ($p['maXuong'] ?? ''),
+                        'maKhoNguon'    => '',
+                        'tenKhoNguon'   => 'Chưa chọn kho',
+                        'ngayThamChieu' => $ngay,
+                        'soDong'        => (int)($p['tongLoaiNVL'] ?? 0),
+                        'tongSoLuong'   => (float)($p['tongConThieu'] ?? 0),
+                        'tenNhanVien'   => '—',
+                        'trangThai'     => 'CHO_PHAN_BO',
+                    ];
+                }
+            }
+        }
+
+        if ($trangThai === '' || $trangThai === 'HOAN_THANH') {
+            $history = $this->getAllocationHistory([
+                'keyword'   => $keyword,
+                'maKho'     => $maKho,
+                'trangThai' => $trangThai === 'HOAN_THANH' ? 'HOAN_THANH' : '',
+            ]);
+            foreach ($history as $h) {
+                $ngay = (string)($h['ngayPhanBo'] ?? '');
+                $dateOnly = $ngay !== '' ? substr($ngay, 0, 10) : '';
+                if ($tuNgay !== '' && $dateOnly !== '' && $dateOnly < $tuNgay) continue;
+                if ($denNgay !== '' && $dateOnly !== '' && $dateOnly > $denNgay) continue;
+                $rows[] = [
+                    'rowType'       => 'HISTORY',
+                    'maChungTu'     => $h['maPhieuPhanBo'],
+                    'maLenhSX'      => $h['maLenhSX'],
+                    'maKeHoach'     => '',
+                    'tenXuong'      => '',
+                    'maKhoNguon'    => $h['maKhoNguon'] ?? '',
+                    'tenKhoNguon'   => $h['tenKhoNguon'] ?? '',
+                    'ngayThamChieu' => $ngay,
+                    'soDong'        => (int)($h['soDongPhanBo'] ?? 0),
+                    'tongSoLuong'   => (float)($h['tongSoLuongPhanBo'] ?? 0),
+                    'tenNhanVien'   => $h['tenNhanVien'] ?? ($h['maNhanVien'] ?? '—'),
+                    'trangThai'     => $h['trangThai'] ?? 'HOAN_THANH',
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
      * Lịch sử phiếu phân bổ số lượng
      */
     public function getAllocationHistory(array $filters = []): array
@@ -164,7 +234,7 @@ class PhanBoRepository
         $sql = "SELECT maKho, tenKho, diaDiem, loaiKho, sucChuaToiDa, sucChuaDaSuDung, sucChuaDaHenNhap
                 FROM kho
                 WHERE trangThai = 'HOAT_DONG'
-                ORDER BY maKho ASC";
+                ORDER BY CASE WHEN loaiKho IN ('KHO_NVL', 'KHO_BAO_BI') THEN 1 WHEN loaiKho = 'KHO_THANH_PHAM' THEN 2 ELSE 3 END, maKho ASC";
 
         $stmt = $this->db->query($sql);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -324,12 +394,12 @@ class PhanBoRepository
     }
 
     /**
-     * Sinh mã phiếu phân bổ: PB-YYMMDD-NNNN
+     * Sinh mã phiếu phân bổ: PB-YYMM-XXXX
      */
     public function generateMaPhanBo(): string
     {
-        $prefix = 'PB-' . date('ymd') . '-';
-        $sql = "SELECT maPhieuPhanBo FROM phieu_phan_bo_so_luong WHERE maPhieuPhanBo LIKE :prefix ORDER BY maPhieuPhanBo DESC LIMIT 1";
+        $prefix = 'PB-' . date('ym') . '-';
+        $sql = "SELECT maPhieuPhanBo FROM phieu_phan_bo_so_luong WHERE maPhieuPhanBo LIKE :prefix ORDER BY maPhieuPhanBo DESC LIMIT 1 FOR UPDATE";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['prefix' => $prefix . '%']);
         $lastCode = $stmt->fetchColumn();
@@ -359,10 +429,10 @@ class PhanBoRepository
         string $ghiChu = '',
         ?string $maTaiKhoan = null
     ): array {
-        if ($this->db->inTransaction()) {
-            throw new \RuntimeException('Không thể bắt đầu phiên phân bổ nhiều kho trong transaction khác.');
+        $hasOuterTx = $this->db->inTransaction();
+        if (!$hasOuterTx) {
+            $this->db->beginTransaction();
         }
-        $this->db->beginTransaction();
         try {
             // Khóa lệnh sản xuất ngăn hai thao tác phân bổ đồng thời vượt nhu cầu.
             $order = $this->getOrderHeader($maLenhSX, true);
@@ -398,10 +468,12 @@ class PhanBoRepository
                     $maLenhSX, $warehouse, $items, $maNhanVien, $ghiChu, $maTaiKhoan
                 );
             }
-            $this->db->commit();
+            if (!$hasOuterTx) {
+                $this->db->commit();
+            }
             return $codes;
         } catch (\Throwable $e) {
-            if ($this->db->inTransaction()) {
+            if (!$hasOuterTx && $this->db->inTransaction()) {
                 $this->db->rollBack();
             }
             throw $e;

@@ -40,7 +40,7 @@ class DieuPhoiRepository
 
      */
 
-    public function getPendingInboundRequests(?string $keyword = null, ?string $maKho = null): array
+    public function getPendingInboundRequests(?string $keyword = null, ?string $maKho = null, bool $onlyQcPassed = false): array
     {
 
         $sql = "SELECT pn.maPhieuNhap, pn.maKho, k.tenKho, k.trangThai AS trangThaiKho,
@@ -62,6 +62,13 @@ class DieuPhoiRepository
                 LEFT JOIN chi_tiet_phieu_nhap_kho ct ON pn.maPhieuNhap = ct.maPhieuNhap
 
                 WHERE pn.trangThai = 'CHO_DIEU_PHOI'";
+
+        if ($onlyQcPassed) {
+            $sql .= " AND EXISTS (
+                SELECT 1 FROM vw_qc_ket_qua_moi_nhat q
+                WHERE q.loaiNghiepVu = 'NHAP' AND q.maChungTu = pn.maPhieuNhap AND q.ketQuaQC = 'DAT'
+            )";
+        }
 
 
 
@@ -166,7 +173,12 @@ class DieuPhoiRepository
 
 
 
-        $sql .= " ORDER BY pn.ngayLap DESC, pn.maPhieuNhap DESC";
+        $sql .= " ORDER BY CASE pn.trangThai
+                    WHEN 'CHO_DIEU_PHOI' THEN 1
+                    WHEN 'DA_DIEU_PHOI' THEN 2
+                    WHEN 'DA_NHAP' THEN 3
+                    ELSE 4
+                  END, pn.ngayLap DESC, pn.maPhieuNhap DESC";
 
 
 
@@ -456,7 +468,7 @@ class DieuPhoiRepository
 
                 FROM kho
 
-                ORDER BY maKho ASC";
+                ORDER BY CASE WHEN loaiKho IN ('KHO_NVL', 'KHO_BAO_BI') THEN 1 WHEN loaiKho = 'KHO_THANH_PHAM' THEN 2 ELSE 3 END, maKho ASC";
 
 
 
@@ -623,6 +635,545 @@ class DieuPhoiRepository
         return $stmt->rowCount() > 0;
     }
 
+    /**
+     * Lấy danh sách vị trí lưu kho kèm tồn kho thực tế và bộ lọc quản lý vị trí.
+     */
+    public function getLocationsForManagement(array $filters = []): array
+    {
+        $where = ['1=1'];
+        $params = [];
+
+        if (!empty($filters['maKho'])) {
+            $where[] = 'vt.maKho = :maKho';
+            $params['maKho'] = $filters['maKho'];
+        }
+        if (!empty($filters['tang'])) {
+            $where[] = 'vt.tang = :tang';
+            $params['tang'] = (int) $filters['tang'];
+        }
+        if (!empty($filters['khuVuc'])) {
+            $where[] = '(vt.ghiChuViTri LIKE :khuVuc1 OR vt.maViTri LIKE :khuVuc2)';
+            $params['khuVuc1'] = '%' . $filters['khuVuc'] . '%';
+            $params['khuVuc2'] = '%' . $filters['khuVuc'] . '%';
+        }
+        if (!empty($filters['keyword'])) {
+            $where[] = '(vt.maViTri LIKE :kw1 OR vt.maKe LIKE :kw2 OR vt.oChua LIKE :kw3 OR vt.ghiChuViTri LIKE :kw4)';
+            $kw = '%' . $filters['keyword'] . '%';
+            $params['kw1'] = $kw;
+            $params['kw2'] = $kw;
+            $params['kw3'] = $kw;
+            $params['kw4'] = $kw;
+        }
+
+        $sql = "SELECT vt.*, k.tenKho, k.loaiKho,
+                       COALESCE(tk.tonHienTai, 0) AS tonHienTai,
+                       COALESCE(tk.loHangs, '') AS loHangs
+                FROM vi_tri_luu_kho vt
+                JOIN kho k ON k.maKho = vt.maKho
+                LEFT JOIN (
+                    SELECT tk.maViTri,
+                           SUM(tk.soLuongThucTe) AS tonHienTai,
+                           GROUP_CONCAT(
+                               DISTINCT CASE WHEN tk.soLuongThucTe > 0 THEN CONCAT(tk.maLo, ' (', lh.maSKU, ')') ELSE NULL END
+                               ORDER BY tk.maLo SEPARATOR ', '
+                           ) AS loHangs
+                    FROM ton_kho tk
+                    LEFT JOIN lo_hang lh ON lh.maLo = tk.maLo
+                    GROUP BY tk.maViTri
+                ) tk ON tk.maViTri = vt.maViTri
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY CASE WHEN k.loaiKho IN ('KHO_NVL', 'KHO_BAO_BI') THEN 1 WHEN k.loaiKho = 'KHO_THANH_PHAM' THEN 2 ELSE 3 END,
+                         vt.maKho, vt.maKe, vt.tang, vt.oChua, vt.maViTri";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $statusFilter = $filters['trangThai'] ?? '';
+        $result = [];
+        foreach ($rows as $row) {
+            $ton = (float) ($row['tonHienTai'] ?? 0);
+            $used = (float) ($row['sucChuaDaSuDung'] ?? 0);
+            $max = (float) ($row['sucChuaToiDa'] ?? 0);
+            $dbStatus = (string) ($row['trangThai'] ?? 'HOAT_DONG');
+
+            if (in_array($dbStatus, ['BAO_TRI', 'KHOA'], true)) {
+                $displayStatus = 'BAO_TRI';
+            } elseif ($dbStatus === 'DAY' || ($max > 0 && $used >= $max)) {
+                $displayStatus = 'DAY';
+            } elseif ($ton > 0 || $used > 0) {
+                $displayStatus = 'DANG_SU_DUNG';
+            } else {
+                $displayStatus = 'CON_TRONG';
+            }
+
+            $row['trangThaiHienThi'] = $displayStatus;
+            $row['khuVucDay'] = $this->extractDayFromNote($row['ghiChuViTri'] ?? '', $row['maKe'] ?? '');
+            $row['donViTinh'] = !empty($row['donViTinh']) ? $row['donViTinh'] : match ($row['loaiHangLuuTru'] ?? '') {
+                'BAO_BI' => 'cuộn',
+                'THANH_PHAM' => 'hộp',
+                default => 'kg',
+            };
+
+            if ($statusFilter !== '' && $displayStatus !== $statusFilter) {
+                continue;
+            }
+            $result[] = $row;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Phân trang danh sách vị trí lưu kho ở phía server.
+     */
+    public function getLocationsForManagementPaginated(array $filters = [], int $page = 1, int $perPage = 15): array
+    {
+        $all = $this->getLocationsForManagement($filters);
+        $total = count($all);
+        $perPage = max(1, $perPage);
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $totalPages));
+        $offset = ($page - 1) * $perPage;
+        $items = array_slice($all, $offset, $perPage);
+
+        return [
+            'items' => $items,
+            'total' => $total,
+            'page' => $page,
+            'perPage' => $perPage,
+            'totalPages' => $totalPages,
+            'from' => $total > 0 ? $offset + 1 : 0,
+            'to' => $total > 0 ? min($offset + count($items), $total) : 0,
+        ];
+    }
+
+    /**
+     * Trả về dữ liệu danh mục phục vụ select động (Kho -> Dãy -> Kệ -> Tầng/Ô) và loại hàng quy định.
+     */
+    public function getLocationFormMetadata(): array
+    {
+        $rows = $this->db->query(
+            "SELECT maKho, maKe, tang, ghiChuViTri
+             FROM vi_tri_luu_kho
+             ORDER BY maKho, maKe, tang"
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $daysByKho = [];
+        $shelvesByKhoDay = [];
+        $maxTang = 5;
+
+        foreach ($rows as $r) {
+            $kho = (string) ($r['maKho'] ?? '');
+            $ke = (string) ($r['maKe'] ?? '');
+            $tang = (int) ($r['tang'] ?? 0);
+            $day = $this->extractDayFromNote($r['ghiChuViTri'] ?? '', $ke);
+            if ($day === '—') {
+                $day = $ke;
+            }
+            if ($tang > $maxTang) {
+                $maxTang = $tang;
+            }
+            if ($kho !== '' && $day !== '') {
+                $daysByKho[$kho][$day] = $day;
+                if ($ke !== '') {
+                    $shelvesByKhoDay["{$kho}|{$day}"][$ke] = $ke;
+                }
+            }
+        }
+
+        foreach ($daysByKho as $k => $vals) {
+            $daysByKho[$k] = array_values($vals);
+        }
+        foreach ($shelvesByKhoDay as $k => $vals) {
+            $shelvesByKhoDay[$k] = array_values($vals);
+        }
+
+        $loaiHangOptions = [
+            'NGUYEN_VAT_LIEU' => 'Nguyên vật liệu khô',
+            'NGUYEN_VAT_LIEU_LANH' => 'Nguyên vật liệu lạnh',
+            'HUONG_LIEU_PHU_GIA' => 'Hương liệu & Phụ gia',
+            'BAO_BI' => 'Bao bì & Đóng gói',
+            'THANH_PHAM' => 'Thành phẩm bánh kẹo',
+            'CHO_KIEM_DINH' => 'Hàng chờ kiểm định QC',
+            'CACH_LY' => 'Hàng cách ly / Lỗi',
+        ];
+
+        $donViTinhOptions = ['kg', 'hộp', 'gói', 'thùng', 'chai', 'cuộn', 'kiện'];
+        $defaultUnitByLoai = [
+            'NGUYEN_VAT_LIEU' => 'kg',
+            'NGUYEN_VAT_LIEU_LANH' => 'kg',
+            'HUONG_LIEU_PHU_GIA' => 'kg',
+            'BAO_BI' => 'cuộn',
+            'THANH_PHAM' => 'hộp',
+            'CHO_KIEM_DINH' => 'kg',
+            'CACH_LY' => 'kg',
+        ];
+
+        return [
+            'daysByKho' => $daysByKho,
+            'shelvesByKhoDay' => $shelvesByKhoDay,
+            'maxTang' => $maxTang,
+            'loaiHangOptions' => $loaiHangOptions,
+            'donViTinhOptions' => $donViTinhOptions,
+            'defaultUnitByLoai' => $defaultUnitByLoai,
+        ];
+    }
+
+    /**
+     * Tổng hợp sơ đồ cây 3 tầng (Kho -> Dãy -> Kệ (SL ô)) cho toàn bộ 11 kho.
+     */
+    public function getSystemWarehouseOverview(): array
+    {
+        $warehouses = $this->db->query(
+            "SELECT maKho, tenKho, loaiKho
+             FROM kho
+             WHERE trangThai = 'HOAT_DONG'
+             ORDER BY CASE WHEN loaiKho IN ('KHO_NVL', 'KHO_BAO_BI') THEN 1 WHEN loaiKho = 'KHO_THANH_PHAM' THEN 2 ELSE 3 END,
+                      maKho ASC"
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $bins = $this->db->query(
+            "SELECT vt.maKho, vt.maViTri, vt.maKe, vt.tang, vt.trangThai, vt.sucChuaToiDa, vt.sucChuaDaSuDung, vt.ghiChuViTri,
+                    COALESCE(tk.tonHienTai, 0) AS tonHienTai
+             FROM vi_tri_luu_kho vt
+             LEFT JOIN (
+                 SELECT maViTri, SUM(soLuongThucTe) AS tonHienTai
+                 FROM ton_kho
+                 GROUP BY maViTri
+             ) tk ON tk.maViTri = vt.maViTri
+             ORDER BY vt.maKho, vt.maKe, vt.tang, vt.oChua, vt.maViTri"
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $tree = [];
+        foreach ($warehouses as $wh) {
+            $maKho = $wh['maKho'];
+            $loai = $wh['loaiKho'];
+            $group = in_array($loai, ['KHO_NVL', 'KHO_BAO_BI'], true)
+                ? 'NVL'
+                : ($loai === 'KHO_THANH_PHAM' ? 'TP' : 'LOI');
+
+            $tree[$maKho] = [
+                'maKho' => $maKho,
+                'tenKho' => $wh['tenKho'],
+                'loaiKho' => $loai,
+                'group' => $group,
+                'totalDays' => 0,
+                'totalShelves' => 0,
+                'totalFloors' => 0,
+                'totalBins' => 0,
+                'emptyBins' => 0,
+                'usedBins' => 0,
+                'fullBins' => 0,
+                'maintBins' => 0,
+                'days' => [],
+            ];
+        }
+
+        foreach ($bins as $bin) {
+            $maKho = (string) ($bin['maKho'] ?? '');
+            if (!isset($tree[$maKho])) {
+                continue;
+            }
+            $maKe = (string) ($bin['maKe'] ?? '—');
+            $tang = (int) ($bin['tang'] ?? 0);
+            $maDay = $this->extractDayFromNote($bin['ghiChuViTri'] ?? '', $maKe);
+            $ton = (float) ($bin['tonHienTai'] ?? 0);
+            $used = (float) ($bin['sucChuaDaSuDung'] ?? 0);
+            $max = (float) ($bin['sucChuaToiDa'] ?? 0);
+            $dbStatus = (string) ($bin['trangThai'] ?? 'HOAT_DONG');
+
+            if (in_array($dbStatus, ['BAO_TRI', 'KHOA'], true)) {
+                $st = 'maintBins';
+            } elseif ($dbStatus === 'DAY' || ($max > 0 && $used >= $max)) {
+                $st = 'fullBins';
+            } elseif ($ton > 0 || $used > 0) {
+                $st = 'usedBins';
+            } else {
+                $st = 'emptyBins';
+            }
+
+            if (!isset($tree[$maKho]['days'][$maDay])) {
+                $tree[$maKho]['days'][$maDay] = [
+                    'maDay' => $maDay,
+                    'totalShelves' => 0,
+                    'totalFloors' => 0,
+                    'totalBins' => 0,
+                    'shelves' => [],
+                ];
+            }
+            if (!isset($tree[$maKho]['days'][$maDay]['shelves'][$maKe])) {
+                $tree[$maKho]['days'][$maDay]['shelves'][$maKe] = [
+                    'maKe' => $maKe,
+                    'totalFloors' => 0,
+                    'totalBins' => 0,
+                    'emptyBins' => 0,
+                    'usedBins' => 0,
+                    'fullBins' => 0,
+                    'maintBins' => 0,
+                    'floors' => [],
+                ];
+            }
+            if (!isset($tree[$maKho]['days'][$maDay]['shelves'][$maKe]['floors'][$tang])) {
+                $tree[$maKho]['days'][$maDay]['shelves'][$maKe]['floors'][$tang] = [
+                    'tang' => $tang,
+                    'totalBins' => 0,
+                    'emptyBins' => 0,
+                    'usedBins' => 0,
+                    'fullBins' => 0,
+                    'maintBins' => 0,
+                ];
+            }
+
+            $tree[$maKho]['totalBins']++;
+            $tree[$maKho][$st]++;
+            $tree[$maKho]['days'][$maDay]['totalBins']++;
+            $tree[$maKho]['days'][$maDay]['shelves'][$maKe]['totalBins']++;
+            $tree[$maKho]['days'][$maDay]['shelves'][$maKe][$st]++;
+            $tree[$maKho]['days'][$maDay]['shelves'][$maKe]['floors'][$tang]['totalBins']++;
+            $tree[$maKho]['days'][$maDay]['shelves'][$maKe]['floors'][$tang][$st]++;
+        }
+
+        foreach ($tree as $maKho => &$whNode) {
+            $whNode['totalDays'] = count($whNode['days']);
+            $shelfCount = 0;
+            $whFloorCount = 0;
+            foreach ($whNode['days'] as &$dayNode) {
+                $dayNode['totalShelves'] = count($dayNode['shelves']);
+                $shelfCount += $dayNode['totalShelves'];
+                $dayFloorCount = 0;
+                foreach ($dayNode['shelves'] as &$shNode) {
+                    ksort($shNode['floors']);
+                    $shNode['totalFloors'] = count($shNode['floors']);
+                    $dayFloorCount += $shNode['totalFloors'];
+                }
+                unset($shNode);
+                $dayNode['totalFloors'] = $dayFloorCount;
+                $whFloorCount += $dayFloorCount;
+            }
+            unset($dayNode);
+            $whNode['totalShelves'] = $shelfCount;
+            $whNode['totalFloors'] = $whFloorCount;
+        }
+        unset($whNode);
+
+        return array_values($tree);
+    }
+
+    private function extractDayFromNote(?string $note, string $fallbackKe = ''): string
+    {
+        if ($note !== null && preg_match('/Dãy:\s*([^|;]+)/u', $note, $m)) {
+            return trim($m[1]);
+        }
+        return $fallbackKe !== '' ? $fallbackKe : '—';
+    }
+
+    public function generateLocationCode(string $maKho, string $maDay, string $maKe, int $tang, string $oChua, ?string $excludeMaViTri = null): string
+    {
+        $clean = static fn(string $s): string => preg_replace('/[^A-Z0-9]/', '', strtoupper(trim($s)));
+        $khoShort = preg_replace('/^K_/', '', strtoupper(trim($maKho)));
+        $khoShort = $clean((string) $khoShort);
+        $ke = $clean($maKe);
+        $day = $clean($maDay);
+        if ($day === '') {
+            $day = $ke;
+        }
+        $oRaw = strtoupper(trim($oChua));
+        $oShort = preg_replace('/^O[-_]?/', '', $oRaw);
+        $oShort = $clean((string) $oShort);
+        if ($oShort === '') {
+            $oShort = $clean($oRaw);
+        }
+
+        $base = "VT_{$khoShort}_{$day}_{$ke}_T{$tang}_O{$oShort}";
+
+        if (strlen($base) > 50) {
+            $base = substr($base, 0, 50);
+        }
+
+        $candidate = $base;
+        $seq = 1;
+        $chk = $this->db->prepare(
+            $excludeMaViTri !== null
+                ? 'SELECT COUNT(*) FROM vi_tri_luu_kho WHERE maViTri = :vt AND maViTri <> :ex'
+                : 'SELECT COUNT(*) FROM vi_tri_luu_kho WHERE maViTri = :vt'
+        );
+        while (true) {
+            $params = ['vt' => $candidate];
+            if ($excludeMaViTri !== null) {
+                $params['ex'] = $excludeMaViTri;
+            }
+            $chk->execute($params);
+            if ((int) $chk->fetchColumn() === 0) {
+                return $candidate;
+            }
+            $suffix = (string) $seq++;
+            $candidate = substr($base, 0, 50 - strlen($suffix)) . $suffix;
+        }
+    }
+
+    private function resolveLocationUnit(?string $donViTinh, string $loaiHang): string
+    {
+        $unit = trim((string) $donViTinh);
+        $allowed = ['kg', 'hộp', 'gói', 'thùng', 'chai', 'cuộn', 'kiện'];
+        if (in_array($unit, $allowed, true)) {
+            return $unit;
+        }
+        return match ($loaiHang) {
+            'BAO_BI' => 'cuộn',
+            'THANH_PHAM' => 'hộp',
+            default => 'kg',
+        };
+    }
+
+    public function createLocation(array $data): string
+    {
+        $maKho = trim((string) ($data['maKho'] ?? ''));
+        $maDay = trim((string) ($data['maDay'] ?? ''));
+        $maKe = trim((string) ($data['maKe'] ?? ''));
+        $tang = (int) ($data['tang'] ?? 0);
+        $oChua = trim((string) ($data['oChua'] ?? ''));
+        $loaiHang = trim((string) ($data['loaiHangLuuTru'] ?? ''));
+        $donViTinh = $this->resolveLocationUnit($data['donViTinh'] ?? null, $loaiHang);
+        $rawCap = $data['sucChuaToiDa'] ?? '';
+
+        if (!is_numeric($rawCap) || (float) $rawCap <= 0) {
+            throw new \InvalidArgumentException('Sức chứa tối đa phải là giá trị số lớn hơn 0');
+        }
+        $sucChua = (float) $rawCap;
+
+        if ($maKho === '' || $maKe === '' || $tang <= 0 || $oChua === '' || $loaiHang === '') {
+            throw new \InvalidArgumentException('Vui lòng nhập đầy đủ thông tin vị trí lưu kho.');
+        }
+
+        $dup = $this->db->prepare(
+            'SELECT COUNT(*) FROM vi_tri_luu_kho WHERE maKho = :kho AND maKe = :ke AND tang = :tang AND oChua = :o'
+        );
+        $dup->execute(['kho' => $maKho, 'ke' => $maKe, 'tang' => $tang, 'o' => $oChua]);
+        if ((int) $dup->fetchColumn() > 0) {
+            throw new \InvalidArgumentException("Vị trí ({$maKho} - {$maKe} - Tầng {$tang} - Ô {$oChua}) đã tồn tại.");
+        }
+
+        $maViTri = $this->generateLocationCode($maKho, $maDay, $maKe, $tang, $oChua);
+        $ghiChu = $maDay !== '' ? ('Dãy: ' . $maDay) : null;
+
+        $stmt = $this->db->prepare(
+            "INSERT INTO vi_tri_luu_kho
+                (maViTri, maKho, maKe, tang, oChua, loaiHangLuuTru, donViTinh, sucChuaToiDa, sucChuaDaSuDung, trangThai, khuVucFEFO, ghiChuViTri)
+             VALUES
+                (:maViTri, :maKho, :maKe, :tang, :oChua, :loaiHang, :donViTinh, :sucChua, 0, 'HOAT_DONG', 'LINH_HOAT', :ghiChu)"
+        );
+        $stmt->execute([
+            'maViTri' => $maViTri,
+            'maKho' => $maKho,
+            'maKe' => $maKe,
+            'tang' => $tang,
+            'oChua' => $oChua,
+            'loaiHang' => $loaiHang,
+            'donViTinh' => $donViTinh,
+            'sucChua' => $sucChua,
+            'ghiChu' => $ghiChu,
+        ]);
+
+        return $maViTri;
+    }
+
+    public function updateLocation(string $maViTri, array $data): void
+    {
+        $maKho = trim((string) ($data['maKho'] ?? ''));
+        $maDay = trim((string) ($data['maDay'] ?? ''));
+        $maKe = trim((string) ($data['maKe'] ?? ''));
+        $tang = (int) ($data['tang'] ?? 0);
+        $oChua = trim((string) ($data['oChua'] ?? ''));
+        $loaiHang = trim((string) ($data['loaiHangLuuTru'] ?? ''));
+        $donViTinh = $this->resolveLocationUnit($data['donViTinh'] ?? null, $loaiHang);
+        $rawCap = $data['sucChuaToiDa'] ?? '';
+
+        if (!is_numeric($rawCap) || (float) $rawCap <= 0) {
+            throw new \InvalidArgumentException('Sức chứa tối đa phải là giá trị số lớn hơn 0');
+        }
+        $sucChua = (float) $rawCap;
+
+        if ($maViTri === '' || $maKho === '' || $maKe === '' || $tang <= 0 || $oChua === '' || $loaiHang === '') {
+            throw new \InvalidArgumentException('Vui lòng nhập đầy đủ thông tin vị trí lưu kho.');
+        }
+
+        $curStmt = $this->db->prepare('SELECT sucChuaDaSuDung FROM vi_tri_luu_kho WHERE maViTri = :vt LIMIT 1');
+        $curStmt->execute(['vt' => $maViTri]);
+        $cur = $curStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$cur) {
+            throw new \InvalidArgumentException("Không tìm thấy vị trí {$maViTri}.");
+        }
+        if ($sucChua < (float) ($cur['sucChuaDaSuDung'] ?? 0)) {
+            throw new \InvalidArgumentException('Sức chứa tối đa không được nhỏ hơn lượng hàng đang lưu trữ tại vị trí.');
+        }
+
+        $dup = $this->db->prepare(
+            'SELECT COUNT(*) FROM vi_tri_luu_kho WHERE maKho = :kho AND maKe = :ke AND tang = :tang AND oChua = :o AND maViTri <> :vt'
+        );
+        $dup->execute(['kho' => $maKho, 'ke' => $maKe, 'tang' => $tang, 'o' => $oChua, 'vt' => $maViTri]);
+        if ((int) $dup->fetchColumn() > 0) {
+            throw new \InvalidArgumentException("Vị trí ({$maKho} - {$maKe} - Tầng {$tang} - Ô {$oChua}) đã tồn tại.");
+        }
+
+        $ghiChu = $maDay !== '' ? ('Dãy: ' . $maDay) : null;
+        $newMaViTri = $this->generateLocationCode($maKho, $maDay, $maKe, $tang, $oChua, $maViTri);
+
+        $stmt = $this->db->prepare(
+            'UPDATE vi_tri_luu_kho
+             SET maViTri = :newMaViTri, maKho = :maKho, maKe = :maKe, tang = :tang, oChua = :oChua,
+                 loaiHangLuuTru = :loaiHang, donViTinh = :donViTinh, sucChuaToiDa = :sucChua, ghiChuViTri = :ghiChu
+             WHERE maViTri = :maViTri'
+        );
+        $stmt->execute([
+            'newMaViTri' => $newMaViTri,
+            'maKho' => $maKho,
+            'maKe' => $maKe,
+            'tang' => $tang,
+            'oChua' => $oChua,
+            'loaiHang' => $loaiHang,
+            'donViTinh' => $donViTinh,
+            'sucChua' => $sucChua,
+            'ghiChu' => $ghiChu,
+            'maViTri' => $maViTri,
+        ]);
+
+        if ($newMaViTri !== $maViTri) {
+            $qcUpd = $this->db->prepare('UPDATE qc_chi_tiet_kiem_tra SET maViTri = :newVt WHERE maViTri = :oldVt');
+            $qcUpd->execute(['newVt' => $newMaViTri, 'oldVt' => $maViTri]);
+        }
+    }
+
+    public function getLocationStockTotal(string $maViTri): float
+    {
+        $stmt = $this->db->prepare('SELECT COALESCE(SUM(soLuongThucTe), 0) FROM ton_kho WHERE maViTri = :vt');
+        $stmt->execute(['vt' => $maViTri]);
+        return (float) $stmt->fetchColumn();
+    }
+
+    public function lockLocationForMaintenance(string $maViTri): void
+    {
+        $stock = $this->getLocationStockTotal($maViTri);
+        $usedStmt = $this->db->prepare('SELECT sucChuaDaSuDung FROM vi_tri_luu_kho WHERE maViTri = :vt LIMIT 1');
+        $usedStmt->execute(['vt' => $maViTri]);
+        $row = $usedStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            throw new \InvalidArgumentException("Không tìm thấy vị trí {$maViTri}.");
+        }
+        if ($stock > 0 || (float) ($row['sucChuaDaSuDung'] ?? 0) > 0) {
+            throw new \InvalidArgumentException('Không thể khóa vị trí do vẫn còn hàng tồn');
+        }
+
+        $stmt = $this->db->prepare("UPDATE vi_tri_luu_kho SET trangThai = 'BAO_TRI' WHERE maViTri = :vt");
+        $stmt->execute(['vt' => $maViTri]);
+    }
+
+    public function unlockLocation(string $maViTri): void
+    {
+        $stmt = $this->db->prepare("UPDATE vi_tri_luu_kho SET trangThai = 'HOAT_DONG' WHERE maViTri = :vt");
+        $stmt->execute(['vt' => $maViTri]);
+    }
+
     public function skuExists(string $sku): bool
     {
         $stmt = $this->db->prepare('SELECT COUNT(*) FROM mat_hang WHERE maSKU=:sku');
@@ -707,9 +1258,9 @@ class DieuPhoiRepository
     public function generateMaLenhDieuPhoi(): string
     {
 
-        $prefix = 'LDP-' . date('ymd') . '-';
+        $prefix = 'LDP-' . date('ym') . '-';
 
-        $sql = "SELECT maLenhDieuPhoi FROM lenh_dieu_phoi_kho WHERE maLenhDieuPhoi LIKE :prefix ORDER BY maLenhDieuPhoi DESC LIMIT 1";
+        $sql = "SELECT maLenhDieuPhoi FROM lenh_dieu_phoi_kho WHERE maLenhDieuPhoi LIKE :prefix ORDER BY maLenhDieuPhoi DESC LIMIT 1 FOR UPDATE";
 
         $stmt = $this->db->prepare($sql);
 
@@ -916,6 +1467,8 @@ class DieuPhoiRepository
             $st->execute(['id' => $maPhieuNhap]);
             if ($st->rowCount() !== 1)
                 throw new \RuntimeException('Không thể cập nhật trạng thái phiếu nhập.');
+            $stDndp = $this->db->prepare("UPDATE de_nghi_dieu_phoi_nhap SET trangThai='DA_DUYET', maNhanVienQLK=:qlk, ngayDuyet=NOW() WHERE maPhieuNhap=:pn AND trangThai='CHO_QLK'");
+            $stDndp->execute(['qlk' => $maNhanVienPhatLenh, 'pn' => $maPhieuNhap]);
             $this->logActivity($maTaiKhoan, 'DIEU_PHOI_NHAP_KHO', "Phát lệnh {$maLDP}", null, ['maLenhDieuPhoi' => $maLDP, 'tongTheTichHen' => round($volume, 3)]);
             $this->db->commit();
             return $maLDP;
@@ -1403,9 +1956,9 @@ class DieuPhoiRepository
             $st->execute(['id' => $detailId]);
             $st = $this->db->prepare('UPDATE vi_tri_luu_kho SET sucChuaDaSuDung=sucChuaDaSuDung+:v WHERE maViTri=:vt');
             $st->execute(['v' => $volume, 'vt' => $line['maViTri']]);
-            $st = $this->db->prepare('UPDATE kho SET sucChuaDaSuDung=sucChuaDaSuDung+:v,
-                     sucChuaDaHenNhap=sucChuaDaHenNhap-:v WHERE maKho=:k');
-            $st->execute(['v' => $volume, 'k' => $order['maKho']]);
+            $st = $this->db->prepare('UPDATE kho SET sucChuaDaSuDung=sucChuaDaSuDung+:v1,
+                     sucChuaDaHenNhap=sucChuaDaHenNhap-:v2 WHERE maKho=:k');
+            $st->execute(['v1' => $volume, 'v2' => $volume, 'k' => $order['maKho']]);
             $st = $this->db->prepare("INSERT INTO giao_dich_kho
                 (loaiGiaoDich,maChungTu,loaiChungTu,ngayGiaoDich,maLo,maViTri,maSKU,soLuongThayDoi,
                 tonTruocGiaoDich,tonSauGiaoDich,maNhanVien,ghiChu)

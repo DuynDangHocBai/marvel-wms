@@ -61,8 +61,8 @@ SQL;
                 ],
                 'kiem-ke' => [
                     'table' => 'bien_ban_kiem_ke',
-                    'condition' => "trangThai IN ('CHO_QLK_DUYET','CHO_BGD_DUYET')",
-                    'label' => 'Biên bản kiểm kê chưa hoàn tất phê duyệt',
+                    'condition' => "trangThai = 'CHO_BGD_DUYET'",
+                    'label' => 'Biên bản kiểm kê chờ BGD phê duyệt',
                 ],
                 'hang-loi' => [
                     'table' => 'hang_loi_hong',
@@ -98,24 +98,37 @@ SQL;
                 ],
             ],
             'QC' => [
-                'de-nghi-dieu-phoi' => self::proposalRule(),
                 'kiem-dinh-qc' => [
                     'table' => 'vw_qc_cong_viec_cho',
                     'condition' => '1=1',
-                    'label' => 'Phiếu đề nghị, nhập, xuất, trả về, hàng lỗi chờ QC',
-                ],
-                'hang-loi' => [
-                    'table' => 'hang_loi_hong',
-                    'condition' => "trangThai IN ('CHO_XU_LY','DANG_XU_LY')",
-                    'label' => 'Hàng lỗi/hỏng còn cần xử lý',
-                ],
-                'dieu-phoi' => [
-                    'table' => 'phieu_nhap_kho',
-                    'condition' => "trangThai IN ('CHO_DIEU_PHOI','DA_DIEU_PHOI')",
-                    'label' => 'Phiếu nhập chưa hoàn tất điều phối / thực nhập',
+                    'label' => 'Phiếu nhập, xuất, trả về, hàng lỗi chờ QC',
                 ],
             ],
             'BGD' => [
+                'ke-hoach-san-xuat' => [
+                    'table' => 'ke_hoach_san_xuat',
+                    'condition' => "trangThai = 'CHO_DUYET'",
+                    'url' => '?route=ke-hoach-san-xuat/index&trangThai=CHO_DUYET',
+                    'label' => 'Kế hoạch sản xuất chờ BGD phê duyệt',
+                ],
+                'de-nghi-mua' => [
+                    'table' => 'de_nghi_mua_nvl',
+                    'condition' => "trangThai = 'CHO_DUYET'",
+                    'url' => '?route=de-nghi-mua/index&trangThai=CHO_DUYET',
+                    'label' => 'Đề nghị mua NVL chờ BGD phê duyệt',
+                ],
+                'hang-loi' => [
+                    'table' => 'de_xuat_xu_ly_hang_loi',
+                    'condition' => "trangThai IN ('CHO_XU_LY', 'CHO_BGD_DUYET')",
+                    'url' => '?route=hang-loi/index',
+                    'label' => 'Đề xuất xử lý hàng lỗi chờ BGD phê duyệt',
+                ],
+                'kiem-ke' => [
+                    'table' => 'bien_ban_kiem_ke',
+                    'condition' => "trangThai = 'CHO_BGD_DUYET'",
+                    'url' => '?route=kiem-ke/index&trangThai=CHO_BGD_DUYET',
+                    'label' => 'Biên bản kiểm kê chờ BGD duyệt điều chỉnh',
+                ],
                 'de-nghi-dieu-phoi' => self::proposalRule(),
                 'kiem-dinh-qc' => [
                     'table' => 'vw_qc_cong_viec_cho',
@@ -126,21 +139,6 @@ SQL;
                     'table' => 'phieu_nhap_kho',
                     'condition' => "trangThai IN ('CHO_DIEU_PHOI','DA_DIEU_PHOI')",
                     'label' => 'Phiếu nhập chưa hoàn tất',
-                ],
-                'de-nghi-mua' => [
-                    'table' => 'de_nghi_mua_nvl',
-                    'condition' => "trangThai = 'CHO_DUYET'",
-                    'label' => 'Đề nghị mua NVL còn chờ duyệt',
-                ],
-                'kiem-ke' => [
-                    'table' => 'bien_ban_kiem_ke',
-                    'condition' => "trangThai = 'CHO_BGD_DUYET'",
-                    'label' => 'Biên bản kiểm kê chờ BGD duyệt',
-                ],
-                'hang-loi' => [
-                    'table' => 'de_xuat_xu_ly_hang_loi',
-                    'condition' => "trangThai = 'CHO_BGD_DUYET'",
-                    'label' => 'Đề xuất xử lý hàng lỗi chờ BGD duyệt',
                 ],
             ],
             default => [],
@@ -196,7 +194,7 @@ SQL;
                     'count' => $count,
                     'label' => $rule['label'],
                     'name' => $permissions[$module]['name'] ?? $module,
-                    'url' => $permissions[$module]['default_url'] ?? ('?route=' . $module . '/index'),
+                    'url' => $rule['url'] ?? ($permissions[$module]['default_url'] ?? ('?route=' . $module . '/index')),
                 ];
                 $total += $count;
             } catch (\Throwable $e) {

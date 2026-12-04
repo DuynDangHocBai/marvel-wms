@@ -78,12 +78,128 @@ class LenhSanXuatRepository
     }
 
     /**
-     * Danh sách các xưởng sản xuất đang hoạt động.
+     * Danh sách các xưởng sản xuất đang hoạt động (kèm thành phẩm 1-1 và kho NVL).
      */
     public function getXuongList(): array
     {
-        $sql = "SELECT maXuong, tenXuong, viTri, congSuat FROM xuong_san_xuat WHERE trangThai='HOAT_DONG' ORDER BY maXuong ASC";
+        $sql = "SELECT x.maXuong, x.tenXuong, x.maSKU, x.viTri, x.congSuat, x.maKhoNVL,
+                       k.tenKho AS tenKhoNVL, m.tenHang AS tenThanhPham
+                FROM xuong_san_xuat x
+                LEFT JOIN kho k ON x.maKhoNVL = k.maKho
+                LEFT JOIN mat_hang m ON x.maSKU = m.maSKU
+                WHERE x.trangThai = 'HOAT_DONG'
+                ORDER BY x.maXuong ASC";
         return $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Lấy xưởng chuyên trách 1-1 cho một mã thành phẩm.
+     */
+    public function getDedicatedWorkshopForSku(string $maSKU): ?array
+    {
+        $sql = "SELECT x.maXuong, x.tenXuong, x.maSKU, x.maKhoNVL, k.tenKho AS tenKhoNVL
+                FROM xuong_san_xuat x
+                LEFT JOIN kho k ON x.maKhoNVL = k.maKho
+                WHERE x.maSKU = :maSKU AND x.trangThai = 'HOAT_DONG'
+                LIMIT 1";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['maSKU' => $maSKU]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    /**
+     * Danh sách kho nguyên vật liệu / bao bì đang hoạt động.
+     */
+    public function getKhoNVLList(): array
+    {
+        $sql = "SELECT maKho, tenKho, loaiKho
+                FROM kho
+                WHERE loaiKho IN ('KHO_NVL', 'KHO_BAO_BI')
+                  AND trangThai = 'HOAT_DONG'
+                ORDER BY CASE WHEN loaiKho IN ('KHO_NVL', 'KHO_BAO_BI') THEN 1 WHEN loaiKho = 'KHO_THANH_PHAM' THEN 2 ELSE 3 END, maKho ASC";
+        return $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Gom nhóm sản lượng còn lại theo mã thành phẩm (GROUP BY maSKU) từ nhiều KHSX đã duyệt.
+     */
+    public function getGroupedPlanItems(array $maKeHoachList): array
+    {
+        $maKeHoachList = array_values(array_unique(array_filter(array_map('trim', $maKeHoachList))));
+        if (empty($maKeHoachList)) {
+            return [
+                'plans' => [],
+                'groupedItems' => [],
+            ];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($maKeHoachList), '?'));
+
+        $planSql = "SELECT kh.maKeHoach, kh.ngayLap, kh.ngayBatDau, kh.ngayHoanThanh,
+                           kh.trangThai, kh.ghiChu
+                    FROM ke_hoach_san_xuat kh
+                    WHERE kh.maKeHoach IN ({$placeholders})
+                    ORDER BY kh.ngayHoanThanh ASC, kh.ngayLap ASC, kh.maKeHoach ASC";
+        $pStmt = $this->db->prepare($planSql);
+        $pStmt->execute($maKeHoachList);
+        $plans = $pStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $detailSql = "SELECT ct.id, ct.maKeHoach, kh.ngayHoanThanh, kh.ngayBatDau,
+                             ct.maSKU, m.tenHang, m.donViTinh,
+                             ct.soLuongSanXuat, ct.soLuongDaGiaoLenh,
+                             (ct.soLuongSanXuat - ct.soLuongDaGiaoLenh) AS soLuongConLai,
+                             xsx.maXuong, xsx.tenXuong, xsx.maKhoNVL, k.tenKho AS tenKhoNVL
+                      FROM chi_tiet_ke_hoach_san_xuat ct
+                      JOIN ke_hoach_san_xuat kh ON ct.maKeHoach = kh.maKeHoach
+                      JOIN mat_hang m ON ct.maSKU = m.maSKU
+                      LEFT JOIN xuong_san_xuat xsx ON xsx.maSKU = ct.maSKU AND xsx.trangThai = 'HOAT_DONG'
+                      LEFT JOIN kho k ON xsx.maKhoNVL = k.maKho
+                      WHERE ct.maKeHoach IN ({$placeholders})
+                      ORDER BY ct.maSKU ASC, kh.ngayHoanThanh ASC, kh.ngayLap ASC, ct.maKeHoach ASC";
+        $dStmt = $this->db->prepare($detailSql);
+        $dStmt->execute($maKeHoachList);
+        $rows = $dStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $grouped = [];
+        foreach ($rows as $row) {
+            $sku = $row['maSKU'];
+            $sx = (float)$row['soLuongSanXuat'];
+            $daGiao = (float)$row['soLuongDaGiaoLenh'];
+            $conLai = max(0.0, (float)$row['soLuongConLai']);
+
+            if (!isset($grouped[$sku])) {
+                $grouped[$sku] = [
+                    'maSKU'          => $sku,
+                    'tenHang'        => $row['tenHang'],
+                    'donViTinh'      => $row['donViTinh'],
+                    'tongSanXuat'    => 0.0,
+                    'tongDaGiao'     => 0.0,
+                    'tongConLai'     => 0.0,
+                    'maXuong'        => $row['maXuong'] ?? '',
+                    'tenXuong'       => $row['tenXuong'] ?? '',
+                    'maKhoNVL'       => $row['maKhoNVL'] ?? '',
+                    'tenKhoNVL'      => $row['tenKhoNVL'] ?? '',
+                    'sources'        => [],
+                ];
+            }
+
+            $grouped[$sku]['tongSanXuat'] += $sx;
+            $grouped[$sku]['tongDaGiao'] += $daGiao;
+            $grouped[$sku]['tongConLai'] += $conLai;
+            $grouped[$sku]['sources'][] = [
+                'maKeHoach'         => $row['maKeHoach'],
+                'ngayHoanThanh'     => $row['ngayHoanThanh'],
+                'soLuongSanXuat'    => $sx,
+                'soLuongDaGiaoLenh' => $daGiao,
+                'soLuongConLai'     => $conLai,
+            ];
+        }
+
+        return [
+            'plans'        => $plans,
+            'groupedItems' => array_values($grouped),
+        ];
     }
 
     /**
@@ -103,15 +219,40 @@ class LenhSanXuatRepository
     }
 
     /**
-     * Lấy tồn kho khả dụng hiện tại của một nguyên vật liệu từ View (BR-06).
+     * Lấy tồn kho khả dụng hiện tại của một nguyên vật liệu (theo kho chọn xuất hoặc toàn nhà máy, BR-06).
      */
-    public function getTonKhaDung(string $maNVL): float
+    public function getTonKhaDung(string $maNVL, string $maKho = ''): float
     {
-        $sql = "SELECT tonKhaDung FROM vw_ton_kho_kha_dung WHERE maSKU = :maSKU LIMIT 1";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute(['maSKU' => $maNVL]);
-        $val = $stmt->fetchColumn();
-        return ($val !== false) ? (float)$val : 0.0;
+        $maKho = trim($maKho);
+        if ($maKho === '') {
+            $sql = "SELECT tonKhaDung FROM vw_ton_kho_kha_dung WHERE maSKU = :maSKU LIMIT 1";
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute(['maSKU' => $maNVL]);
+            $val = $stmt->fetchColumn();
+            return ($val !== false) ? (float)$val : 0.0;
+        }
+
+        // Tính tồn khả dụng tại đúng kho NVL được chọn (loại trừ cách ly/không đạt/hết hạn & giữ chỗ)
+        $sqlLo = "SELECT COALESCE(SUM(tonKhaDungLo), 0.000)
+                  FROM vw_ton_kho_lo
+                  WHERE maSKU = :maSKU AND maKho = :maKho";
+        $sLo = $this->db->prepare($sqlLo);
+        $sLo->execute(['maSKU' => $maNVL, 'maKho' => $maKho]);
+        $tonLoKho = (float)$sLo->fetchColumn();
+
+        $sqlGiuCho = "SELECT COALESCE(SUM(nvl.soLuongCanCap - nvl.soLuongDaPhanBo), 0.000)
+                      FROM nvl_can_cap_lenh_sx nvl
+                      JOIN lenh_san_xuat lsx ON nvl.maLenhSX = lsx.maLenhSX
+                      JOIN xuong_san_xuat xsx ON lsx.maXuong = xsx.maXuong
+                      WHERE nvl.maSKU = :maSKU
+                        AND xsx.maKhoNVL = :maKho
+                        AND lsx.trangThai IN ('DA_PHAT', 'DANG_PHAN_BO')
+                        AND (nvl.soLuongCanCap - nvl.soLuongDaPhanBo) > 0";
+        $sGC = $this->db->prepare($sqlGiuCho);
+        $sGC->execute(['maSKU' => $maNVL, 'maKho' => $maKho]);
+        $giuChoKho = (float)$sGC->fetchColumn();
+
+        return max(0.0, $tonLoKho - $giuChoKho);
     }
 
     /**
@@ -280,6 +421,18 @@ class LenhSanXuatRepository
      *   + Giữ chỗ BR-06 được kích hoạt tự động qua View vw_ton_kho_kha_dung
      *   + Tuyệt đối KHÔNG sửa ton_kho
      */
+    /**
+     * Tạo và phát hành lệnh sản xuất mới (hoặc lưu bản nháp), hỗ trợ gom nhóm nhiều KHSX.
+     * RÀNG BUỘC:
+     * - 1 Xưởng = 1 SKU thành phẩm (chuyên môn hóa dây chuyền).
+     * - Chỉ kế hoạch DA_DUYET mới được phát lệnh.
+     * - Số lượng giao <= tổng số lượng còn lại của các KHSX đã chọn.
+     * - Khi phát lệnh (DA_PHAT):
+     *   + Lưu chi_tiet_lenh_san_xuat & lenh_san_xuat_ke_hoach
+     *   + Trừ lùi soLuongDaGiaoLenh vào chi_tiet_ke_hoach_san_xuat theo thứ tự ngày hoàn thành sớm nhất
+     *   + Tính BOM và lưu nvl_can_cap_lenh_sx (trạng thái CHO_PHAN_BO) -> giữ chỗ BR-06
+     *   + Tuyệt đối KHÔNG sửa ton_kho
+     */
     public function createOrder(array $orderData, string $status = 'DA_PHAT', string $maNhanVien = 'NV001', ?string $maTaiKhoan = null): string
     {
         $hasOuterTx = $this->db->inTransaction();
@@ -288,50 +441,102 @@ class LenhSanXuatRepository
         }
 
         try {
-            $maKeHoach = $orderData['maKeHoach'];
-            $items = $orderData['items'] ?? [];
+            $maKeHoachList = $orderData['maKeHoachList'] ?? [];
+            if (empty($maKeHoachList) && !empty($orderData['maKeHoach'])) {
+                $maKeHoachList = [$orderData['maKeHoach']];
+            }
+            $maKeHoachList = array_values(array_unique(array_filter(array_map('trim', (array)$maKeHoachList))));
 
+            if (empty($maKeHoachList)) {
+                throw new Exception("Vui lòng chọn ít nhất một kế hoạch sản xuất.");
+            }
+
+            $items = $orderData['items'] ?? [];
             if (empty($items)) {
                 throw new Exception("Lệnh sản xuất phải có ít nhất một mặt hàng thành phẩm.");
             }
-
-            // 1. Khóa và kiểm tra kế hoạch sản xuất
-            $planStmt = $this->db->prepare("SELECT * FROM ke_hoach_san_xuat WHERE maKeHoach = :maKeHoach FOR UPDATE");
-            $planStmt->execute(['maKeHoach' => $maKeHoach]);
-            $plan = $planStmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$plan || $plan['trangThai'] !== 'DA_DUYET') {
-                throw new Exception("Kế hoạch sản xuất {$maKeHoach} không ở trạng thái ĐÃ DUYỆT (BR-01).");
+            if (count($items) > 1) {
+                throw new Exception("Mỗi lệnh sản xuất chỉ sản xuất cố định 1 mặt hàng thành phẩm tại 1 xưởng chuyên trách.");
             }
 
-            // 2. Khóa chi tiết kế hoạch sản xuất để kiểm tra hạn mức còn lại
-            $skuList = array_column($items, 'maSKU');
-            $pPlaceholders = implode(',', array_fill(0, count($skuList), '?'));
-            $lockSql = "SELECT maSKU, soLuongSanXuat, soLuongDaGiaoLenh,
-                               (soLuongSanXuat - soLuongDaGiaoLenh) AS soLuongConLai
-                        FROM chi_tiet_ke_hoach_san_xuat
-                        WHERE maKeHoach = ? AND maSKU IN ({$pPlaceholders})
+            $targetItem = reset($items);
+            $targetSku = trim((string)($targetItem['maSKU'] ?? ''));
+            $targetQty = (float)($targetItem['soLuongGiao'] ?? 0);
+
+            if ($targetSku === '' || $targetQty <= 0) {
+                throw new Exception("Số lượng giao sản xuất phải lớn hơn 0.");
+            }
+
+            // Kiểm tra ánh xạ 1-1 Xưởng - Thành phẩm
+            $dedicated = $this->getDedicatedWorkshopForSku($targetSku);
+            if (!$dedicated) {
+                throw new Exception("Thành phẩm {$targetSku} chưa được cấu hình xưởng chuyên trách (1-1).");
+            }
+            $maXuong = $dedicated['maXuong'];
+            $maKhoNVL = trim((string)($orderData['maKhoNVL'] ?? ''));
+
+            // 1. Khóa và kiểm tra tất cả kế hoạch sản xuất đã chọn (ưu tiên ngày hoàn thành sớm nhất trước)
+            $khPlaceholders = implode(',', array_fill(0, count($maKeHoachList), '?'));
+            $planStmt = $this->db->prepare(
+                "SELECT * FROM ke_hoach_san_xuat
+                 WHERE maKeHoach IN ({$khPlaceholders})
+                 ORDER BY ngayHoanThanh ASC, ngayLap ASC, maKeHoach ASC
+                 FOR UPDATE"
+            );
+            $planStmt->execute($maKeHoachList);
+            $plans = $planStmt->fetchAll(PDO::FETCH_ASSOC);
+
+            if (count($plans) !== count($maKeHoachList)) {
+                throw new Exception("Một hoặc nhiều kế hoạch sản xuất không tồn tại.");
+            }
+
+            foreach ($plans as $plan) {
+                if ($plan['trangThai'] !== 'DA_DUYET') {
+                    throw new Exception("Kế hoạch sản xuất {$plan['maKeHoach']} không ở trạng thái ĐÃ DUYỆT (BR-01).");
+                }
+            }
+
+            $orderedPlanIds = array_column($plans, 'maKeHoach');
+            $primaryPlanId = $orderedPlanIds[0];
+
+            // 2. Khóa chi tiết kế hoạch sản xuất của thành phẩm mục tiêu theo thứ tự ngày hoàn thành sớm nhất
+            $lockSql = "SELECT ct.id, ct.maKeHoach, ct.maSKU, ct.soLuongSanXuat, ct.soLuongDaGiaoLenh,
+                               (ct.soLuongSanXuat - ct.soLuongDaGiaoLenh) AS soLuongConLai,
+                               kh.ngayHoanThanh
+                        FROM chi_tiet_ke_hoach_san_xuat ct
+                        JOIN ke_hoach_san_xuat kh ON ct.maKeHoach = kh.maKeHoach
+                        WHERE ct.maKeHoach IN ({$khPlaceholders})
+                          AND ct.maSKU = ?
+                        ORDER BY kh.ngayHoanThanh ASC, kh.ngayLap ASC, ct.maKeHoach ASC
                         FOR UPDATE";
             $lockStmt = $this->db->prepare($lockSql);
-            $lockStmt->execute(array_merge([$maKeHoach], $skuList));
+            $lockStmt->execute(array_merge($maKeHoachList, [$targetSku]));
             $planItemRows = $lockStmt->fetchAll(PDO::FETCH_ASSOC);
 
-            $conLaiMap = [];
+            $totalAvailable = 0.0;
             foreach ($planItemRows as $r) {
-                $conLaiMap[$r['maSKU']] = (float)$r['soLuongConLai'];
+                $totalAvailable += max(0.0, (float)$r['soLuongConLai']);
             }
 
-            foreach ($items as $it) {
-                $sku = $it['maSKU'];
-                $qty = (float)$it['soLuongGiao'];
-                $maxAvail = $conLaiMap[$sku] ?? 0.0;
+            if ($targetQty > $totalAvailable + 0.0001) {
+                throw new Exception("Số lượng nhập vượt quá hạn mức còn lại của kế hoạch sản xuất (Tối đa: {$totalAvailable})");
+            }
 
-                if ($qty <= 0) {
-                    throw new Exception("Số lượng giao cho {$sku} phải lớn hơn 0.");
-                }
+            // Tính nhu cầu BOM & kiểm tra tồn kho khả dụng (BR-05) nếu phát lệnh chính thức
+            $boms = $this->getBOM($targetSku);
+            $bomTotal = [];
+            foreach ($boms as $b) {
+                $nvlSku = $b['maNVL'];
+                $need = round($targetQty * (float)$b['soLuongDinhMuc'], 3);
+                $bomTotal[$nvlSku] = ($bomTotal[$nvlSku] ?? 0.0) + $need;
+            }
 
-                if ($qty > $maxAvail) {
-                    throw new Exception("Số lượng nhập vượt quá hạn mức còn lại của kế hoạch sản xuất (Tối đa: {$maxAvail})");
+            if ($status === 'DA_PHAT') {
+                foreach ($bomTotal as $nvlSku => $needQty) {
+                    $avail = $this->getTonKhaDung($nvlSku, $maKhoNVL);
+                    if ($needQty > $avail + 0.0001) {
+                        throw new Exception("Kho nguyên liệu không đủ tồn khả dụng để cấp phát {$nvlSku} (Cần: {$needQty}, Khả dụng: {$avail}).");
+                    }
                 }
             }
 
@@ -346,8 +551,8 @@ class LenhSanXuatRepository
             $stmtHeader = $this->db->prepare($insertHeaderSql);
             $stmtHeader->execute([
                 'maLenhSX'       => $maLenhSX,
-                'maKeHoach'      => $maKeHoach,
-                'maXuong'        => $orderData['maXuong'],
+                'maKeHoach'      => $primaryPlanId,
+                'maXuong'        => $maXuong,
                 'maNhanVienLap'  => $maNhanVien,
                 'ngayBatDau'     => $orderData['ngayBatDau'],
                 'ngayHoanThanh'  => $orderData['ngayHoanThanh'],
@@ -356,58 +561,68 @@ class LenhSanXuatRepository
             ]);
 
             // 5. Thêm chi tiết thành phẩm giao lệnh
-            $insertDetailSql = "INSERT INTO chi_tiet_lenh_san_xuat (maLenhSX, maSKU, soLuongGiao)
-                                VALUES (:maLenhSX, :maSKU, :soLuongGiao)";
-            $stmtDetail = $this->db->prepare($insertDetailSql);
+            $stmtDetail = $this->db->prepare(
+                "INSERT INTO chi_tiet_lenh_san_xuat (maLenhSX, maSKU, soLuongGiao)
+                 VALUES (:maLenhSX, :maSKU, :soLuongGiao)"
+            );
+            $stmtDetail->execute([
+                'maLenhSX'    => $maLenhSX,
+                'maSKU'       => $targetSku,
+                'soLuongGiao' => $targetQty,
+            ]);
 
-            // Bảng cập nhật số lượng đã giao trong kế hoạch
-            $updatePlanDetailSql = "UPDATE chi_tiet_ke_hoach_san_xuat
-                                    SET soLuongDaGiaoLenh = soLuongDaGiaoLenh + :qty
-                                    WHERE maKeHoach = :maKeHoach AND maSKU = :maSKU";
-            $stmtUpdatePlan = $this->db->prepare($updatePlanDetailSql);
+            // 6. Nếu phát lệnh (DA_PHAT): trừ lùi tiến độ từng KHSX theo thứ tự ngày hoàn thành sớm nhất & ghi lenh_san_xuat_ke_hoach + giữ chỗ NVL BR-06
+            $deductionBreakdown = [];
+            if ($status === 'DA_PHAT') {
+                $stmtUpdatePlan = $this->db->prepare(
+                    "UPDATE chi_tiet_ke_hoach_san_xuat
+                     SET soLuongDaGiaoLenh = soLuongDaGiaoLenh + :qty
+                     WHERE id = :id"
+                );
+                $stmtLinkPlan = $this->db->prepare(
+                    "INSERT INTO lenh_san_xuat_ke_hoach (maLenhSX, maKeHoach, maSKU, soLuongPhanBo)
+                     VALUES (:maLenhSX, :maKeHoach, :maSKU, :soLuongPhanBo)"
+                );
 
-            $bomTotal = []; // Tổng hợp NVL cần cấp
-
-            foreach ($items as $it) {
-                $stmtDetail->execute([
-                    'maLenhSX'    => $maLenhSX,
-                    'maSKU'       => $it['maSKU'],
-                    'soLuongGiao' => $it['soLuongGiao'],
-                ]);
-
-                // Nếu là phát lệnh chính thức (DA_PHAT) thì cộng số đã giao vào kế hoạch
-                if ($status === 'DA_PHAT') {
-                    $stmtUpdatePlan->execute([
-                        'qty'       => $it['soLuongGiao'],
-                        'maKeHoach' => $maKeHoach,
-                        'maSKU'     => $it['maSKU'],
-                    ]);
-
-                    // Tính BOM NVL cần cấp
-                    $boms = $this->getBOM($it['maSKU']);
-                    foreach ($boms as $b) {
-                        $nvlSku = $b['maNVL'];
-                        $need = (float)$it['soLuongGiao'] * (float)$b['soLuongDinhMuc'];
-                        if (!isset($bomTotal[$nvlSku])) {
-                            $bomTotal[$nvlSku] = 0.0;
-                        }
-                        $bomTotal[$nvlSku] += $need;
+                $remainToAssign = $targetQty;
+                foreach ($planItemRows as $row) {
+                    if ($remainToAssign <= 0.0001) {
+                        break;
                     }
-                }
-            }
-
-            // 6. Nếu phát lệnh (DA_PHAT), thêm các dòng NVL cần cấp để kích hoạt giữ chỗ BR-06
-            if ($status === 'DA_PHAT' && !empty($bomTotal)) {
-                $insertNVLSql = "INSERT INTO nvl_can_cap_lenh_sx (maLenhSX, maSKU, soLuongCanCap, soLuongDaPhanBo, trangThai)
-                                 VALUES (:maLenhSX, :maSKU, :soLuongCanCap, 0.000, 'CHO_PHAN_BO')";
-                $stmtNVL = $this->db->prepare($insertNVLSql);
-
-                foreach ($bomTotal as $nvlSku => $needQty) {
-                    $stmtNVL->execute([
-                        'maLenhSX'       => $maLenhSX,
-                        'maSKU'          => $nvlSku,
-                        'soLuongCanCap'  => $needQty,
+                    $rowAvail = max(0.0, (float)$row['soLuongConLai']);
+                    if ($rowAvail <= 0) {
+                        continue;
+                    }
+                    $take = min($remainToAssign, $rowAvail);
+                    $stmtUpdatePlan->execute([
+                        'qty' => $take,
+                        'id'  => $row['id'],
                     ]);
+                    $stmtLinkPlan->execute([
+                        'maLenhSX'      => $maLenhSX,
+                        'maKeHoach'     => $row['maKeHoach'],
+                        'maSKU'         => $targetSku,
+                        'soLuongPhanBo' => $take,
+                    ]);
+                    $deductionBreakdown[] = [
+                        'maKeHoach' => $row['maKeHoach'],
+                        'soLuong'   => $take,
+                    ];
+                    $remainToAssign = round($remainToAssign - $take, 3);
+                }
+
+                if (!empty($bomTotal)) {
+                    $stmtNVL = $this->db->prepare(
+                        "INSERT INTO nvl_can_cap_lenh_sx (maLenhSX, maSKU, soLuongCanCap, soLuongDaPhanBo, trangThai)
+                         VALUES (:maLenhSX, :maSKU, :soLuongCanCap, 0.000, 'CHO_PHAN_BO')"
+                    );
+                    foreach ($bomTotal as $nvlSku => $needQty) {
+                        $stmtNVL->execute([
+                            'maLenhSX'      => $maLenhSX,
+                            'maSKU'         => $nvlSku,
+                            'soLuongCanCap' => $needQty,
+                        ]);
+                    }
                 }
             }
 
@@ -416,9 +631,16 @@ class LenhSanXuatRepository
                 $maTaiKhoan,
                 'lenh-san-xuat',
                 ($status === 'DA_PHAT' ? 'PHAT_LENH' : 'LUU_BAN_NHAP'),
-                "Tạo lệnh sản xuất {$maLenhSX} cho kế hoạch {$maKeHoach} trạng thái {$status}.",
+                "Tạo lệnh sản xuất {$maLenhSX} cho xưởng {$maXuong} (" . implode(', ', $orderedPlanIds) . ") trạng thái {$status}.",
                 null,
-                $orderData
+                [
+                    'maLenhSX'   => $maLenhSX,
+                    'maXuong'    => $maXuong,
+                    'maSKU'      => $targetSku,
+                    'soLuong'    => $targetQty,
+                    'khsx'       => $orderedPlanIds,
+                    'truLui'     => $deductionBreakdown,
+                ]
             );
 
             if (!$hasOuterTx) {

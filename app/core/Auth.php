@@ -277,6 +277,11 @@ class Auth
         }
 
         $writeActions = $perms['action_types']['write'] ?? ['create', 'store', 'update', 'cancel', 'delete', 'confirm'];
+        $approveActions = $perms['action_types']['approve'] ?? ['approve', 'reject'];
+
+        if (in_array($action, $approveActions, true)) {
+            return in_array($role, $moduleDef['approve'] ?? [], true);
+        }
 
         if (in_array($action, $writeActions, true)) {
             return in_array($role, $moduleDef['write'] ?? [], true);

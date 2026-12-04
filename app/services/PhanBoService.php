@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Config\Messages;
 use App\Repositories\PhanBoRepository;
 
 /**
@@ -30,7 +31,7 @@ class PhanBoService
             if (!$order) {
                 $errors[] = "Không tìm thấy lệnh sản xuất {$maLenhSX}.";
             } elseif (!in_array($order['trangThai'], ['DA_PHAT', 'DANG_PHAN_BO'])) {
-                $errors[] = "Lệnh sản xuất {$maLenhSX} không ở trạng thái có thể phân bổ (Phải là DA_PHAT hoặc DANG_PHAN_BO).";
+                $errors[] = "Lệnh sản xuất {$maLenhSX} không ở trạng thái có thể phân bổ.";
             }
         }
 
@@ -95,7 +96,7 @@ class PhanBoService
             $rowAllocTotals[$rowKey] = ($rowAllocTotals[$rowKey] ?? 0.0) + $qty;
             $available = (float)$tk['tonKhaDungLo'];
             if ($rowAllocTotals[$rowKey] > $available + 0.000001) {
-                $errors[] = "Tổng phân bổ cho lô {$maLo} tại {$maViTri} vượt tồn khả dụng.";
+                $errors[] = Messages::PB_EXC_8_1_OVER_AVAILABLE;
             }
 
             if (!isset($skuAllocTotals[$maSKU])) {

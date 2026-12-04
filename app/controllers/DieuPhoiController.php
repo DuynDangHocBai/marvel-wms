@@ -109,8 +109,6 @@ class DieuPhoiController extends Controller
 
 
 
-        $activeTab = $this->get('tab', 'pending');
-
         $keyword = $this->get('keyword', '');
 
         $maKho = $this->get('maKho', '');
@@ -119,31 +117,37 @@ class DieuPhoiController extends Controller
 
 
 
-        $pendingList = [];
-
-        $allList = [];
-
         $warehouses = $this->repo->getWarehouses();
 
+        $allList = $this->repo->getAllInboundRequests([
 
+            'keyword' => $keyword,
 
-        if ($activeTab === 'all') {
+            'maKho' => $maKho,
 
-            $allList = $this->repo->getAllInboundRequests([
+            'trangThai' => $trangThai,
 
-                'keyword' => $keyword,
+        ]);
 
-                'maKho' => $maKho,
-
-                'trangThai' => $trangThai,
-
-            ]);
-
-        } else {
-
-            $pendingList = $this->repo->getPendingInboundRequests($keyword, $maKho);
-
+        if ($this->get('export') === '1') {
+            $rows = [];
+            foreach ($allList as $it) {
+                $rows[] = [
+                    $it['maPhieuNhap'] ?? ($it['maDeNghi'] ?? ''),
+                    $it['tenKho'] ?? ($it['maKho'] ?? ''),
+                    !empty($it['ngayLap']) ? date('d/m/Y H:i', strtotime($it['ngayLap'])) : '',
+                    $it['tongSoLuong'] ?? 0,
+                    $it['trangThai'] ?? '',
+                ];
+            }
+            \App\Helpers\PaginationHelper::exportCsv(
+                'dieu_phoi_nhap_kho_' . date('Ymd_His') . '.csv',
+                ['Mã phiếu', 'Kho tiếp nhận', 'Ngày lập', 'Tổng SL', 'Trạng thái'],
+                $rows
+            );
         }
+
+        $paged = \App\Helpers\PaginationHelper::paginateArray($allList);
 
 
 
@@ -155,17 +159,15 @@ class DieuPhoiController extends Controller
 
             'pageTitle' => 'Điều phối nhập kho',
 
-            'activeTab' => $activeTab,
-
             'keyword' => $keyword,
 
             'maKho' => $maKho,
 
             'trangThai' => $trangThai,
 
-            'pendingList' => $pendingList,
+            'allList' => $paged['items'],
 
-            'allList' => $allList,
+            'pagination' => $paged['pagination'],
 
             'warehouses' => $warehouses,
 
@@ -194,47 +196,70 @@ class DieuPhoiController extends Controller
 
         $currentUser = Auth::user();
 
-        $pendingList = $this->repo->getPendingInboundRequests();
+        $pendingList = $this->repo->getPendingInboundRequests(null, null, true);
 
         $warehouses = $this->repo->getWarehouses();
 
         $workers = $this->repo->getWorkersList();
 
-
-
-        $selectedReqId = $this->get('req_id') ?? $this->post('maPhieuNhap') ?? '';
+        $selectedReqId = trim((string) ($this->get('req_id') ?? $this->post('maPhieuNhap') ?? ''));
 
         $inboundReq = null;
+        $qcStatus = null;
 
-        if (!empty($selectedReqId)) {
-
+        if ($selectedReqId !== '') {
             try {
-
                 $inboundReq = $this->repo->getInboundRequest($selectedReqId);
-
                 if (!$inboundReq) {
-
                     Flash::error(Messages::DP_EXC_4_1_LOAD_FAILED);
-
+                } elseif (($inboundReq['trangThai'] ?? '') !== 'CHO_DIEU_PHOI') {
+                    Flash::error(Messages::DP_EXC_16_2_ALREADY_DISPATCHED);
                 }
-
             } catch (\Throwable $e) {
-
                 error_log("Lỗi tải thông tin phiếu nhập kho: " . $e->getMessage());
-
                 Flash::error(Messages::DP_EXC_4_1_LOAD_FAILED);
-
             }
+        }
 
+        // Lọc chỉ các kho hoạt động và phù hợp loại hàng của phiếu nhập
+        $compatibleWarehouses = $warehouses;
+        if ($inboundReq && !empty($inboundReq['items'])) {
+            $compatibleWarehouses = array_values(array_filter($warehouses, static function ($wh) use ($inboundReq) {
+                if (($wh['trangThai'] ?? '') !== 'HOAT_DONG') {
+                    return false;
+                }
+                foreach ($inboundReq['items'] as $whItem) {
+                    if (!\App\Services\SlottingPolicy::warehouseMatches($wh, $whItem)) {
+                        return false;
+                    }
+                }
+                return true;
+            }));
         }
 
         $selectedKho = $this->get('kho_id') ?? $this->post('maKho') ?? ($inboundReq['maKho'] ?? '');
-
-        $targetWh = !empty($selectedKho) ? $this->repo->getWarehouse($selectedKho) : null;
+        $targetWh = null;
+        $whCapacityOk = true;
+        if (!empty($selectedKho)) {
+            try {
+                $targetWh = $this->repo->getWarehouse($selectedKho);
+                if ($targetWh && $inboundReq) {
+                    $avail = (float) ($targetWh['sucChuaToiDa'] ?? 0) - (float) ($targetWh['sucChuaDaSuDung'] ?? 0) - (float) ($targetWh['sucChuaDaHenNhap'] ?? 0);
+                    $needVol = (float) ($inboundReq['tongTheTich'] ?? $inboundReq['tongSoLuong'] ?? 0);
+                    if ($avail + 0.000001 < $needVol) {
+                        $whCapacityOk = false;
+                        Flash::error(Messages::DP_ALT_9_1_CAPACITY);
+                    }
+                }
+            } catch (\Throwable $e) {
+                error_log("Lỗi kiểm tra sức chứa kho: " . $e->getMessage());
+                Flash::error(Messages::DP_EXC_9_2_CHECK_CAP_FAIL);
+            }
+        }
         // QC cua phieu nhap can duoc kiem tra RIENG, khong su dung trang thai DAT cua lo.
-        $qcStatus = !empty($selectedReqId) && $inboundReq
-            ? $this->repo->getInboundQcStatus($selectedReqId)
-            : null;
+        if ($qcStatus === null && $selectedReqId !== '' && $inboundReq) {
+            $qcStatus = $this->repo->getInboundQcStatus($selectedReqId);
+        }
 
 
 
@@ -247,32 +272,30 @@ class DieuPhoiController extends Controller
         $olderExpiryBySku = [];
 
         if (!empty($selectedKho) && !empty($inboundReq)) {
-
-            $availablePositions = $this->repo->getAvailablePositionsForWarehouse($selectedKho);
-
-            $shelfPlans = $this->repo->getShelfPlans($selectedKho);
-
-            $slotMap = $this->repo->getWarehouseSlotMap($selectedKho);
-
-            foreach (($inboundReq['items'] ?? []) as $item) {
-
-                $olderExpiryBySku[$item['maSKU']] = $this->repo->getOldestStockExpiry($selectedKho, $item['maSKU']);
-
+            try {
+                $availablePositions = $this->repo->getAvailablePositionsForWarehouse($selectedKho);
+                $shelfPlans = $this->repo->getShelfPlans($selectedKho);
+                $slotMap = $this->repo->getWarehouseSlotMap($selectedKho);
+                foreach (($inboundReq['items'] ?? []) as $item) {
+                    $olderExpiryBySku[$item['maSKU']] = $this->repo->getOldestStockExpiry($selectedKho, $item['maSKU']);
+                }
+            } catch (\Throwable $e) {
+                error_log("Lỗi kiểm tra vị trí lưu trữ: " . $e->getMessage());
+                Flash::error(Messages::DP_EXC_12_2_CHECK_BIN_FAIL);
             }
-
         }
 
 
 
         $currentStep = 1;
 
-        if (!empty($selectedReqId)) {
+        if (!empty($selectedReqId) && $inboundReq) {
 
             $currentStep = 2;
 
         }
 
-        if (!empty($selectedReqId) && !empty($selectedKho)) {
+        if (!empty($selectedReqId) && $inboundReq && !empty($selectedKho) && $whCapacityOk) {
 
             $currentStep = 3;
 
@@ -312,7 +335,7 @@ class DieuPhoiController extends Controller
 
                 if (!$suggestRes['valid']) {
 
-                    Flash::error(implode('<br>', $suggestRes['errors']));
+                    Flash::error(implode('; ', $suggestRes['errors']));
 
                 } else {
 
@@ -324,11 +347,11 @@ class DieuPhoiController extends Controller
 
                 $this->render('dieu_phoi/create', [
 
-                    'pageTitle' => 'Lập lệnh điều phối nhập kho',
+                    'pageTitle' => 'Điều phối nhập kho',
 
                     'pendingList' => $pendingList,
 
-                    'warehouses' => $warehouses,
+                    'warehouses' => $compatibleWarehouses,
 
                     'workers' => $workers,
 
@@ -409,15 +432,15 @@ class DieuPhoiController extends Controller
 
                 if (!$validation['valid']) {
 
-                    Flash::error(implode('<br>', $validation['errors']));
+                    Flash::error(implode('; ', $validation['errors']));
 
                     $this->render('dieu_phoi/create', [
 
-                        'pageTitle' => 'Lập lệnh điều phối nhập kho',
+                        'pageTitle' => 'Điều phối nhập kho',
 
                         'pendingList' => $pendingList,
 
-                        'warehouses' => $warehouses,
+                        'warehouses' => $compatibleWarehouses,
 
                         'workers' => $workers,
 
@@ -528,11 +551,11 @@ class DieuPhoiController extends Controller
 
         $this->render('dieu_phoi/create', [
 
-            'pageTitle' => 'Lập lệnh điều phối nhập kho',
+            'pageTitle' => 'Điều phối nhập kho',
 
             'pendingList' => $pendingList,
 
-            'warehouses' => $warehouses,
+            'warehouses' => $compatibleWarehouses,
 
             'workers' => $workers,
 
@@ -581,157 +604,118 @@ class DieuPhoiController extends Controller
 
     public function zones(): void
     {
-
         Auth::requirePermission(self::MODULE, 'create');
 
         $warehouses = $this->repo->getWarehouses();
+        $filters = [
+            'maKho' => trim((string) ($this->get('kho_id', ''))),
+            'khuVuc' => trim((string) ($this->get('khuVuc', ''))),
+            'trangThai' => trim((string) ($this->get('trangThai', ''))),
+            'keyword' => trim((string) ($this->get('keyword', ''))),
+            'tang' => trim((string) ($this->get('tang', ''))),
+        ];
+        $page = max(1, (int) $this->get('page', 1));
+        $perPageRaw = (int) $this->get('per_page', 15);
+        $perPage = in_array($perPageRaw, [15, 30, 50], true) ? $perPageRaw : 15;
+        $viewModeReq = (string) $this->get('view_mode', 'list');
+        $viewMode = in_array($viewModeReq, ['overview', 'map', 'list'], true) ? $viewModeReq : 'list';
 
-        $maKho = (string) ($this->post('maKho') ?: $this->get('kho_id') ?: ($warehouses[0]['maKho'] ?? ''));
+        $formMode = '';
+        $oldFormData = [];
+        $formModalError = '';
 
         if ($this->isPost()) {
-
             if (!$this->validateCsrf()) {
-
-                $this->redirect('?route=dieu-phoi/zones&kho_id=' . urlencode($maKho));
-
+                $this->redirect('?route=dieu-phoi/zones');
                 return;
-
             }
+
+            $action = (string) $this->post('form_action', '');
+            $redirectKho = trim((string) ($this->post('filter_kho_id', '') ?: $this->get('kho_id', '')));
+            $redirectUrl = '?route=dieu-phoi/zones' . ($redirectKho !== '' ? '&kho_id=' . urlencode($redirectKho) : '');
 
             try {
-
-                $action = (string) $this->post('form_action', '');
-
-                $sku = trim((string) $this->post('maSKUUuTien', ''));
-
-                $sku = $sku !== '' ? $sku : null;
-
-                if ($sku !== null && !$this->repo->skuExists($sku)) {
-
-                    throw new \InvalidArgumentException('Mã SKU không có trong danh mục mặt hàng.');
-
-                }
-
-                if ($action === 'update_shelf') {
-
-                    $maKe = trim((string) $this->post('maKe', ''));
-
-                    $tenKe = trim((string) $this->post('tenKe', ''));
-
-                    $group = trim((string) $this->post('nhomHangUuTien', ''));
-
-                    $role = (string) $this->post('vaiTroKe', 'LINH_HOAT');
-
-                    $status = (string) $this->post('trangThai', 'HOAT_DONG');
-
-                    $notes = trim((string) $this->post('moTa', ''));
-
-                    if (
-
-                        $maKe === '' || $tenKe === '' || strlen($tenKe) > 150 || strlen($group) > 255 || strlen($notes) > 255
-
-                        || !in_array($role, ['XUAT_TRUOC', 'DU_TRU', 'LINH_HOAT', 'CACH_LY'], true)
-
-                        || !in_array($status, ['HOAT_DONG', 'KHOA'], true)
-
-                    ) {
-
-                        throw new \InvalidArgumentException('Thông tin cấu hình kệ không hợp lệ.');
-
-                    }
-
-                    if ($sku !== null) {
-
-                        foreach ($this->repo->getCurrentSkusForLocation($maKho, $maKe, null) as $existingSku) {
-
-                            if ($existingSku !== $sku)
-
-                                throw new \InvalidArgumentException(
-
-                                    "Kệ {$maKe} vẫn còn tồn kho SKU {$existingSku}; không thể dành riêng cho {$sku} khi chưa chuyển hàng."
-
-                                );
-
-                        }
-
-                    }
-
-                    $this->repo->updateShelfPlan($maKho, $maKe, $tenKe, $sku, $group !== '' ? $group : null, $role, $notes, $status);
-
-                    Flash::success("Đã cập nhật chức năng kệ {$maKe}.");
-
-                } elseif ($action === 'update_bin') {
-
+                if ($action === 'create_location') {
+                    $oldFormData = [
+                        'maKho' => trim((string) $this->post('maKho', '')),
+                        'maDay' => trim((string) $this->post('maDay', '')),
+                        'maKe' => trim((string) $this->post('maKe', '')),
+                        'tang' => (string) $this->post('tang', ''),
+                        'oChua' => trim((string) $this->post('oChua', '')),
+                        'sucChuaToiDa' => trim((string) $this->post('sucChuaToiDa', '')),
+                        'loaiHangLuuTru' => trim((string) $this->post('loaiHangLuuTru', '')),
+                        'donViTinh' => trim((string) $this->post('donViTinh', 'kg')),
+                    ];
+                    $newCode = $this->repo->createLocation($oldFormData);
+                    Flash::success("Đã thêm vị trí lưu kho {$newCode} thành công.");
+                    $this->redirect('?route=dieu-phoi/zones&kho_id=' . urlencode($oldFormData['maKho']));
+                    return;
+                } elseif ($action === 'update_location') {
                     $maViTri = trim((string) $this->post('maViTri', ''));
-
-                    $zone = (string) $this->post('khuVucFEFO', 'LINH_HOAT');
-
-                    $notes = trim((string) $this->post('ghiChuViTri', ''));
-
-                    if (
-
-                        $maViTri === '' || strlen($notes) > 255
-
-                        || !in_array($zone, ['CU_UU_TIEN_XUAT', 'MOI_DU_TRU', 'LINH_HOAT', 'CACH_LY'], true)
-
-                    ) {
-
-                        throw new \InvalidArgumentException('Thông tin cấu hình ô không hợp lệ.');
-
-                    }
-
-                    if ($sku !== null) {
-
-                        foreach ($this->repo->getCurrentSkusForLocation($maKho, null, $maViTri) as $existingSku) {
-
-                            if ($existingSku !== $sku)
-
-                                throw new \InvalidArgumentException(
-
-                                    "Ô {$maViTri} đang lưu {$existingSku}; không thể chuyển mục đích thành {$sku}."
-
-                                );
-
-                        }
-
-                    }
-
-                    $this->repo->updateBinPlan($maKho, $maViTri, $zone, $sku, $notes);
-
-                    Flash::success("Đã cập nhật vai trò ô {$maViTri}.");
-
+                    $oldFormData = [
+                        'maViTri' => $maViTri,
+                        'maKho' => trim((string) $this->post('maKho', '')),
+                        'maDay' => trim((string) $this->post('maDay', '')),
+                        'maKe' => trim((string) $this->post('maKe', '')),
+                        'tang' => (string) $this->post('tang', ''),
+                        'oChua' => trim((string) $this->post('oChua', '')),
+                        'sucChuaToiDa' => trim((string) $this->post('sucChuaToiDa', '')),
+                        'loaiHangLuuTru' => trim((string) $this->post('loaiHangLuuTru', '')),
+                        'donViTinh' => trim((string) $this->post('donViTinh', 'kg')),
+                    ];
+                    $this->repo->updateLocation($maViTri, $oldFormData);
+                    Flash::success("Đã cập nhật vị trí lưu kho {$maViTri} thành công.");
+                    $this->redirect($redirectUrl);
+                    return;
+                } elseif ($action === 'lock_location') {
+                    $maViTri = trim((string) $this->post('maViTri', ''));
+                    $this->repo->lockLocationForMaintenance($maViTri);
+                    Flash::success("Đã chuyển vị trí {$maViTri} sang trạng thái Đang bảo trì.");
+                    $this->redirect($redirectUrl);
+                    return;
+                } elseif ($action === 'unlock_location') {
+                    $maViTri = trim((string) $this->post('maViTri', ''));
+                    $this->repo->unlockLocation($maViTri);
+                    Flash::success("Đã mở khóa vị trí {$maViTri}.");
+                    $this->redirect($redirectUrl);
+                    return;
                 } else {
-
                     throw new \InvalidArgumentException('Hành động không hợp lệ.');
-
                 }
-
             } catch (\Throwable $e) {
-
-                Flash::error($e->getMessage());
-
+                if (in_array($action, ['create_location', 'update_location'], true)) {
+                    $formMode = $action === 'create_location' ? 'create' : 'edit';
+                    $formModalError = $e->getMessage();
+                } else {
+                    Flash::error($e->getMessage());
+                    $this->redirect($redirectUrl);
+                    return;
+                }
             }
-
-            $this->redirect('?route=dieu-phoi/zones&kho_id=' . urlencode($maKho));
-
-            return;
-
         }
 
+        $pagination = $this->repo->getLocationsForManagementPaginated($filters, $page, $perPage);
+        $mapKho = $filters['maKho'] !== '' ? $filters['maKho'] : (string) ($warehouses[0]['maKho'] ?? '');
+        $mapFilters = array_merge($filters, ['maKho' => $mapKho]);
+        $mapLocations = $mapKho !== '' ? $this->repo->getLocationsForManagement($mapFilters) : [];
+        $locationMeta = $this->repo->getLocationFormMetadata();
+        $warehouseOverview = $viewMode === 'overview' ? $this->repo->getSystemWarehouseOverview() : [];
+
         $this->render('dieu_phoi/zones', [
-
-            'pageTitle' => 'Quy hoạch công dụng kệ và ô',
-
+            'pageTitle' => 'Quản lý vị trí lưu kho',
             'warehouses' => $warehouses,
-
-            'maKho' => $maKho,
-
-            'shelfPlans' => $maKho ? $this->repo->getShelfPlans($maKho) : [],
-
-            'slotMap' => $maKho ? $this->repo->getWarehouseSlotMap($maKho) : [],
-
+            'filters' => $filters,
+            'locations' => $pagination['items'],
+            'pagination' => $pagination,
+            'viewMode' => $viewMode,
+            'mapKho' => $mapKho,
+            'mapLocations' => $mapLocations,
+            'warehouseOverview' => $warehouseOverview,
+            'locationMeta' => $locationMeta,
+            'formMode' => $formMode,
+            'oldFormData' => $oldFormData,
+            'formModalError' => $formModalError,
         ]);
-
     }
 
 

@@ -4,16 +4,14 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Auth;
-use App\Core\Csrf;
 use App\Core\Flash;
 use App\Config\Messages;
 use App\Repositories\PhanBoRepository;
 use App\Services\PhanBoService;
 
 /**
- * Controller: Phân bổ số lượng nguyên vật liệu lưu kho (Prompt 5 - QLK)
- * Quyền GHI: QLK
- * Quyền XEM: QLK, LKH, BGD
+ * Controller: Phân bổ số lượng nguyên vật liệu lưu kho theo FEFO (UC 2.2.3 - QLK)
+ * Quyền GHI: QLK | Quyền XEM: QLK
  */
 class PhanBoController extends Controller
 {
@@ -28,45 +26,54 @@ class PhanBoController extends Controller
     }
 
     /**
-     * Màn hình danh sách (Mẫu 01: Tra cứu / Danh sách 2 Tab)
-     * Tab 1: Lệnh chờ phân bổ (Pending Orders)
-     * Tab 2: Lịch sử phiếu phân bổ (Allocation History)
+     * Màn hình danh sách phân bổ số lượng thống nhất (Chuẩn KiotViet)
      */
     public function index(): void
     {
         Auth::requirePermission(self::MODULE, 'index');
 
-        $activeTab = $this->get('tab', 'pending');
-        $keyword = $this->get('keyword', '');
-        $maKho = $this->get('maKho', '');
-        $trangThai = $this->get('trangThai', '');
+        $filters = [
+            'keyword'   => trim((string)$this->get('keyword', '')),
+            'maKho'     => trim((string)$this->get('maKho', '')),
+            'trangThai' => trim((string)$this->get('trangThai', '')),
+            'tuNgay'    => trim((string)$this->get('tuNgay', '')),
+            'denNgay'   => trim((string)$this->get('denNgay', '')),
+        ];
 
-        $pendingOrders = [];
-        $history = [];
         $warehouses = $this->repo->getWarehouses();
+        $allItems = $this->repo->getUnifiedList($filters);
 
-        if ($activeTab === 'history') {
-            $history = $this->repo->getAllocationHistory([
-                'keyword'   => $keyword,
-                'maKho'     => $maKho,
-                'trangThai' => $trangThai,
-            ]);
-        } else {
-            $pendingOrders = $this->repo->getPendingOrders($keyword);
+        if ($this->get('export') === '1') {
+            $rows = [];
+            foreach ($allItems as $it) {
+                $rows[] = [
+                    $it['maChungTu'],
+                    $it['maLenhSX'],
+                    $it['tenKhoNguon'],
+                    !empty($it['ngayThamChieu']) ? date('d/m/Y H:i', strtotime($it['ngayThamChieu'])) : '',
+                    $it['soDong'],
+                    $it['tongSoLuong'],
+                    $it['tenNhanVien'],
+                    $it['trangThai'] === 'CHO_PHAN_BO' ? 'Chờ phân bổ' : 'Hoàn thành',
+                ];
+            }
+            \App\Helpers\PaginationHelper::exportCsv(
+                'phan_bo_so_luong_' . date('Ymd_His') . '.csv',
+                ['Mã phiếu', 'Lệnh SX', 'Kho nguồn', 'Thời gian', 'Số dòng/NVL', 'Tổng SL', 'Người thực hiện', 'Trạng thái'],
+                $rows
+            );
         }
 
+        $paged = \App\Helpers\PaginationHelper::paginateArray($allItems);
         $canCreate = Auth::can(self::MODULE, 'create');
 
         $this->render('phan_bo/index', [
-            'pageTitle'     => 'Phân bổ số lượng tồn kho',
-            'activeTab'     => $activeTab,
-            'keyword'       => $keyword,
-            'maKho'         => $maKho,
-            'trangThai'     => $trangThai,
-            'pendingOrders' => $pendingOrders,
-            'history'       => $history,
-            'warehouses'    => $warehouses,
-            'canCreate'     => $canCreate,
+            'pageTitle'  => 'Phân bổ số lượng',
+            'filters'    => $filters,
+            'items'      => $paged['items'],
+            'pagination' => $paged['pagination'],
+            'warehouses' => $warehouses,
+            'canCreate'  => $canCreate,
         ]);
     }
 
@@ -91,8 +98,11 @@ class PhanBoController extends Controller
             Flash::error(Messages::PB_EXC_4_1_LOAD_FAILED);
         }
 
-        $selectedOrder = $this->get('order_id') ?? $this->post('maLenhSX') ?? '';
+        $selectedOrder = $this->get('lenh') ?? $this->get('order_id') ?? $this->post('maLenhSX') ?? '';
         $selectedKho = $this->get('kho_id') ?? $this->post('maKhoNguon') ?? '';
+        if ($selectedOrder !== '' && $selectedKho === '' && !$this->isPost()) {
+            $selectedKho = 'AUTO';
+        }
         $isMultiKho = ($selectedKho === 'AUTO');
         $ghiChu = $this->post('ghiChu', '');
 
@@ -126,6 +136,10 @@ class PhanBoController extends Controller
         if (!empty($selectedOrder) && !empty($selectedKho)) {
             $currentStep = 3;
         }
+
+        $suggestedAlloc = (!$this->isPost() && $selectedOrder !== '' && $selectedKho !== '')
+            ? $this->service->suggestFEFO($selectedOrder, $selectedKho)
+            : [];
 
         // Xử lý POST submit
         if ($this->isPost()) {
@@ -180,7 +194,7 @@ class PhanBoController extends Controller
                 $validation = $this->service->validateAllocation($selectedOrder, $selectedKho, $allocations);
 
                 if (!$validation['valid']) {
-                    Flash::error(implode('<br>', $validation['errors']));
+                    Flash::error(implode('; ', $validation['errors']));
                     $this->render('phan_bo/create', [
                         'pageTitle'          => 'Phân bổ số lượng',
                         'pendingOrders'      => $pendingOrders,
@@ -216,8 +230,8 @@ class PhanBoController extends Controller
                             $currentUser['maTaiKhoan'] ?? null
                         )];
 
-                    Flash::success('Đã tạo ' . count($codes) . ' phiếu phân bổ theo kho nguồn: ' . implode(', ', $codes) . '.');
-                    $this->redirect('?route=phan-bo/index&tab=history');
+                    Flash::success(Messages::PB_SUCCESS . '. Mã phiếu: ' . implode(', ', $codes));
+                    $this->redirect('?route=phan-bo/index');
                     return;
                 } catch (\Throwable $e) {
                     error_log("Không thể lưu thông tin phân bổ: " . $e->getMessage());
@@ -238,7 +252,7 @@ class PhanBoController extends Controller
             'selectedKho'        => $selectedKho,
             'availableLotsBySku' => $availableLotsBySku,
                     'availableWarehousesBySku' => $availableWarehousesBySku,
-            'suggestedAlloc'     => [],
+            'suggestedAlloc'     => $suggestedAlloc,
             'ghiChu'             => $ghiChu,
             'currentStep'        => $currentStep,
         ]);
@@ -254,14 +268,14 @@ class PhanBoController extends Controller
         $id = $this->get('id', '');
         if (empty($id)) {
             Flash::warning('Mã phiếu phân bổ không hợp lệ.');
-            $this->redirect('?route=phan-bo/index&tab=history');
+            $this->redirect('?route=phan-bo/index');
             return;
         }
 
         $allocation = $this->repo->getAllocationDetail($id);
         if (!$allocation) {
             Flash::error("Không tìm thấy phiếu phân bổ {$id}.");
-            $this->redirect('?route=phan-bo/index&tab=history');
+            $this->redirect('?route=phan-bo/index');
             return;
         }
 

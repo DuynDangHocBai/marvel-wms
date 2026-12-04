@@ -4,7 +4,6 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Auth;
-use App\Core\Database;
 
 /**
  * Phân hệ: Quản lý tài khoản

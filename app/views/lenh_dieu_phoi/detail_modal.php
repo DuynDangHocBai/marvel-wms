@@ -57,50 +57,10 @@ switch ($order['trangThai']) {
         </div>
     </div>
 
-    <!-- 3 THẺ KPI -->
-    <div class="row g-3 mb-3">
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-start border-primary border-4">
-                <div class="card-body p-3">
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-                        <i class="bi bi-box-seam text-primary me-1"></i> TỔNG SỐ LƯỢNG HÀNG XẾP DỠ
-                    </small>
-                    <h3 class="fw-bold text-primary mb-1"><?= formatSo($tongSL) ?></h3>
-                    <small class="text-muted">Cần xếp đúng vị trí ô/kệ</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-start border-info border-4">
-                <div class="card-body p-3">
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-                        <i class="bi bi-grid-3x3 text-info me-1"></i> SỐ VỊ TRÍ Ô / KỆ CHỈ ĐỊNH
-                    </small>
-                    <h3 class="fw-bold text-dark mb-1"><?= $soViTri ?> vị trí</h3>
-                    <small class="text-muted">Tại kho <?= htmlspecialchars($order['tenKho']) ?></small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-start border-success border-4">
-                <div class="card-body p-3">
-                    <small class="text-uppercase fw-semibold text-muted d-block mb-1">
-                        <i class="bi bi-person-badge text-success me-1"></i> NHÂN VIÊN THỰC HIỆN
-                    </small>
-                    <h4 class="fw-bold text-success mb-1">
-                        <?= htmlspecialchars($order['tenNhanVienThucHien'] ?? $order['maNhanVienThucHien']) ?>
-                    </h4>
-                    <small class="text-muted">Trạng thái: <?= htmlspecialchars($badgeText) ?></small>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- THÔNG TIN CHUNG -->
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom">
-            <span class="fw-bold text-primary small"><i class="bi bi-info-circle me-1"></i> THÔNG TIN CHUNG LỆNH ĐIỀU
-                PHỐI</span>
+            <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-info-circle me-1" style="color: #1d4ed8;"></i> Thông tin chung lệnh điều phối</span>
         </div>
         <div class="card-body p-3">
             <div class="row g-3">
@@ -144,8 +104,7 @@ switch ($order['trangThai']) {
     <!-- BẢNG CHI TIẾT VỊ TRÍ Ô / KỆ CẦN XẾP HÀNG -->
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
-            <span class="fw-bold text-dark small"><i class="bi bi-boxes me-1"></i> DANH SÁCH VỊ TRÍ Ô / KỆ CHỈ ĐỊNH LƯU
-                TRỮ</span>
+            <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-boxes me-1" style="color: #1d4ed8;"></i> Danh sách vị trí ô / kệ chỉ định lưu trữ</span>
             <span class="badge bg-secondary"><?= count($items) ?> vị trí</span>
         </div>
         <div class="card-body p-0">
@@ -205,10 +164,10 @@ switch ($order['trangThai']) {
 
     <?php if ($canConfirm && $order['trangThai'] === 'DANG_THUC_HIEN'): ?>
         <div class="card shadow-sm border-0 mb-3">
-            <div class="card-header bg-white fw-bold text-primary">XÁC NHẬN SỐ LƯỢNG ĐÃ XẾP THỰC TẾ</div>
+            <div class="card-header bg-white py-2 px-3 border-bottom">
+                <span class="fw-bold small" style="color: #1e293b;"><i class="bi bi-check2-square me-1" style="color: #1d4ed8;"></i> Xác nhận số lượng đã xếp thực tế</span>
+            </div>
             <div class="card-body">
-                <div class="alert alert-info small">Chỉ ghi đúng lượng thực tế đã nhập. Hệ thống cộng tồn, ghi giao dịch và
-                    trừ dung lượng đã giữ trong một giao dịch. Có thể nhập nhiều đợt.</div>
                 <?php foreach ($items as $it):
                     $remaining = round((float) $it['soLuongDieuPhoi'] - (float) $it['soLuongThucHien'], 3); ?>
                     <?php if ($remaining > 0.000001): ?>
@@ -263,7 +222,7 @@ switch ($order['trangThai']) {
     <div class="card shadow-sm border-0 mt-3">
         <div class="card-body p-2 d-flex justify-content-between align-items-center bg-white rounded">
             <a href="?route=lenh-dieu-phoi/index" class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách (Esc)
+                <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
             </a>
             <div class="d-flex gap-2">
                 <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">

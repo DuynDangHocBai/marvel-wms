@@ -42,16 +42,16 @@ class Messages
     // UC 2.5.3: ĐIỀU PHỐI NHẬP KHO
     // ==========================================
     public const DP_SUCCESS                = 'Điều phối nhập kho thành công';
-    public const DP_ALT_3_1_EMPTY_REQ      = 'Vui lòng chọn phiếu/yêu cầu nhập kho cần điều phối.';
+    public const DP_ALT_3_1_EMPTY_REQ      = 'Vui lòng chọn phiếu nhập kho cần điều phối.';
     public const DP_ALT_5_1_NO_WH          = 'Không có kho/khu vực tiếp nhận phù hợp.';
     public const DP_ALT_9_1_CAPACITY       = 'Kho/khu vực không đủ sức chứa. Vui lòng chọn kho/khu vực khác.';
     public const DP_ALT_10_1_NO_BIN        = 'Không có vị trí lưu trữ phù hợp.';
     public const DP_ALT_12_1_BIN_UNSUITABLE= 'Vị trí lưu trữ không phù hợp. Vui lòng chọn vị trí khác.';
-    public const DP_EXC_4_1_LOAD_FAILED    = 'Không thể tải thông tin phiếu/yêu cầu nhập kho. Vui lòng thử lại.';
+    public const DP_EXC_4_1_LOAD_FAILED    = 'Không thể tải thông tin phiếu nhập kho. Vui lòng thử lại.';
     public const DP_EXC_9_2_CHECK_CAP_FAIL = 'Không thể kiểm tra sức chứa kho/khu vực. Vui lòng thử lại.';
     public const DP_EXC_12_2_CHECK_BIN_FAIL= 'Không thể kiểm tra vị trí lưu trữ. Vui lòng thử lại.';
     public const DP_EXC_16_1_DISPATCH_FAIL = 'Tạo lệnh điều phối không thành công. Vui lòng thử lại.';
-    public const DP_EXC_16_2_ALREADY_DISPATCHED = 'Phiếu/yêu cầu nhập kho đã được điều phối.';
+    public const DP_EXC_16_2_ALREADY_DISPATCHED = 'Phiếu nhập kho đã được điều phối.';
     public const DP_QC_REJECTED            = 'Lô hàng %s chưa đạt kiểm tra chất lượng (QA/QC) hoặc đang bị cách ly.';
     public const DP_CONFIRM_CANCEL         = 'Bạn có chắc chắn muốn hủy điều phối nhập kho này?';
 

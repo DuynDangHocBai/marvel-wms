@@ -19,12 +19,19 @@ $statusLabels = [
 
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <h4 class="fw-bold mb-1">Chi tiết lô hàng</h4>
-            <small class="text-muted">Thông tin chi tiết của lô <?= htmlspecialchars($item['maLo']) ?></small>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Hàng hóa</a></li>
+                    <li class="breadcrumb-item"><a href="?route=tra-cuu-lo/index" class="text-decoration-none">Tra cứu theo lô</a></li>
+                    <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($item['maLo']) ?></li>
+                </ol>
+            </nav>
+            <h4 class="fw-bold mb-0">Lô hàng: <?= htmlspecialchars($item['maLo']) ?></h4>
+            <small class="text-muted">Thông tin chi tiết số lượng tồn, trạng thái chất lượng và vị trí lưu trữ</small>
         </div>
 
         <a href="?route=tra-cuu-lo/index" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left me-1"></i> Quay lại
+            <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
         </a>
     </div>
 
@@ -103,7 +110,7 @@ $statusLabels = [
                 <div class="col-md-4">
                     <small class="text-muted d-block">Số lượng tồn thực tế</small>
                     <h5 class="fw-bold text-primary mb-0">
-                        <?= number_format((float)$item['soLuongTon'], 3) ?>
+                        <?= formatSoLuong($item['soLuongTon'], $item['donViTinh'] ?? '') ?>
                         <?= htmlspecialchars($item['donViTinh']) ?>
                     </h5>
                 </div>
@@ -111,7 +118,7 @@ $statusLabels = [
                 <div class="col-md-4">
                     <small class="text-muted d-block">Số lượng giữ chỗ</small>
                     <strong>
-                        <?= number_format((float)$item['soLuongGiuCho'], 3) ?>
+                        <?= formatSoLuong($item['soLuongGiuCho'], $item['donViTinh'] ?? '') ?>
                         <?= htmlspecialchars($item['donViTinh']) ?>
                     </strong>
                 </div>

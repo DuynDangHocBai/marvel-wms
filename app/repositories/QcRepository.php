@@ -56,6 +56,75 @@ final class QcRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function listAll(array $filters = []): array
+    {
+        $sql = "SELECT * FROM (
+                    SELECT NULL AS maPhieuQC,
+                           c.loaiNghiepVu AS loai,
+                           c.maChungTu AS id,
+                           'CHO_KIEM' AS ketQuaQC,
+                           NULL AS maNhanVienQC,
+                           NULL AS tenNhanVienQC,
+                           NULL AS ngayKiemTra,
+                           1 AS lanKiem
+                    FROM vw_qc_cong_viec_cho c
+                    UNION ALL
+                    SELECT q.maPhieuQC,
+                           q.loaiNghiepVu AS loai,
+                           q.maChungTu AS id,
+                           q.ketQuaQC,
+                           q.maNhanVienQC,
+                           nv.hoTen AS tenNhanVienQC,
+                           q.ngayKiemTra,
+                           q.lanKiem
+                    FROM vw_qc_ket_qua_moi_nhat q
+                    LEFT JOIN nhan_vien nv ON nv.maNhanVien = q.maNhanVienQC
+                    WHERE q.ketQuaQC IN ('DAT', 'KHONG_DAT')
+                ) AS t
+                WHERE 1=1";
+        $params = [];
+        $kw = trim((string) ($filters['keyword'] ?? ''));
+        if ($kw !== '') {
+            $sql .= " AND (t.id LIKE :kw1 OR COALESCE(t.maPhieuQC,'') LIKE :kw2 OR COALESCE(t.tenNhanVienQC,'') LIKE :kw3)";
+            $like = '%' . $kw . '%';
+            $params['kw1'] = $like;
+            $params['kw2'] = $like;
+            $params['kw3'] = $like;
+        }
+        $loai = trim((string) ($filters['loai'] ?? ''));
+        if ($loai !== '') {
+            if ($loai === 'NHAP') {
+                $sql .= " AND t.loai IN ('NHAP', 'DE_NGHI_NHAP')";
+            } elseif ($loai === 'DINH_KY') {
+                $sql .= " AND t.loai IN ('TRA_VE', 'HANG_LOI')";
+            } else {
+                $sql .= " AND t.loai = :loai";
+                $params['loai'] = $loai;
+            }
+        }
+        $trangThai = trim((string) ($filters['trangThai'] ?? ''));
+        if ($trangThai !== '') {
+            $sql .= " AND t.ketQuaQC = :trangThai";
+            $params['trangThai'] = $trangThai;
+        }
+        $tuNgay = trim((string) ($filters['tuNgay'] ?? ''));
+        if ($tuNgay !== '') {
+            $sql .= " AND (t.ngayKiemTra IS NULL OR DATE(t.ngayKiemTra) >= :tuNgay)";
+            $params['tuNgay'] = $tuNgay;
+        }
+        $denNgay = trim((string) ($filters['denNgay'] ?? ''));
+        if ($denNgay !== '') {
+            $sql .= " AND (t.ngayKiemTra IS NULL OR DATE(t.ngayKiemTra) <= :denNgay)";
+            $params['denNgay'] = $denNgay;
+        }
+        $sql .= " ORDER BY CASE WHEN t.ketQuaQC = 'CHO_KIEM' THEN 0 ELSE 1 END ASC,
+                           t.ngayKiemTra DESC,
+                           t.id DESC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function getSource(string $kind, string $id, bool $lock = false): array
     {
         if (!isset(self::SOURCES[$kind]) || $id === '')
@@ -159,10 +228,23 @@ final class QcRepository
                 // So luong phai lay tu CHUNG TU goc da truy van, khong lay tu POST.
                 if (!isset($line['soLuong']) || !is_numeric($line['soLuong'])
                     || !is_finite((float)$line['soLuong']) || $qty <= 0) {
-                    throw new \DomainException('So luong chung tu khong hop le, khong the kiem dinh.');
+                    throw new \DomainException('Số lượng chứng từ không hợp lệ, không thể kiểm định.');
                 }
-                $good = $decision === 'DAT' ? $qty : 0.0;
-                $bad  = $decision === 'KHONG_DAT' ? $qty : 0.0;
+                if (isset($submitted[$i]) && (isset($submitted[$i]['good']) || isset($submitted[$i]['bad']))) {
+                    $goodRaw = $submitted[$i]['good'] ?? 0;
+                    $badRaw  = $submitted[$i]['bad'] ?? 0;
+                    if (!is_numeric($goodRaw) || !is_numeric($badRaw)) {
+                        throw new \DomainException('Số lượng đạt / không đạt không hợp lệ ở dòng ' . $sku . '.');
+                    }
+                    $good = round((float) $goodRaw, 3);
+                    $bad  = round((float) $badRaw, 3);
+                    if ($good < 0 || $bad < 0) {
+                        throw new \DomainException('Số lượng đạt / không đạt không được âm ở dòng ' . $sku . '.');
+                    }
+                } else {
+                    $good = $decision === 'DAT' ? $qty : 0.0;
+                    $bad  = $decision === 'KHONG_DAT' ? $qty : 0.0;
+                }
                 if ($qty <= 0 || abs($qty - $good - $bad) > 0.0001)
                     throw new \DomainException('Số đạt + không đạt phải bằng số lượng chứng từ ở dòng ' . $sku . '.');
                 $ready[] = ['sku' => $sku, 'lot' => $lot, 'qty' => $qty, 'good' => $good, 'bad' => $bad];
@@ -184,7 +266,7 @@ final class QcRepository
                 $st->execute(['res' => $decision, 'worker' => $qcWorker, 'notes' => $notes, 'id' => $qcCode]);
             } else {
                 $attempt = ($last ? (int) $last['lanKiem'] : 0) + 1;
-                $qcCode = 'QC-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(5)));
+                $qcCode = $this->generateSequentialCode('qc_phieu_kiem_tra', 'maPhieuQC', 'QC-');
                 $st = $this->db->prepare('INSERT INTO qc_phieu_kiem_tra (maPhieuQC,loaiNghiepVu,maChungTu,lanKiem,ketQuaQC,maNhanVienQC,ngayKiemTra,ghiChu) VALUES(:code,:kind,:id,:attempt,:res,:worker,NOW(),:notes)');
                 $st->execute(['code' => $qcCode, 'kind' => $kind, 'id' => $id, 'attempt' => $attempt, 'res' => $decision, 'worker' => $qcWorker, 'notes' => $notes]);
             }
@@ -201,7 +283,7 @@ final class QcRepository
                 ]);
             if ($kind === 'DE_NGHI_NHAP') {
                 // Chỉ sau khi QC lưu kết luận đề nghị mới chuyển sang hàng đợi QLK.
-                $legacyId = 'BBQC-' . strtoupper(bin2hex(random_bytes(6)));
+                $legacyId = $this->generateSequentialCode('bien_ban_kiem_tra_chat_luong', 'maBienBanQC', 'BBQC-');
                 $item = $ready[0];
                 $st = $this->db->prepare('INSERT INTO bien_ban_kiem_tra_chat_luong (maBienBanQC,maPhieuNhap,maLo,maSKU,ngayKiemTra,maNhanVienQC,soLuongKiemTra,soLuongDat,soLuongKhongDat,ketLuan,ghiChu) VALUES(:doc,NULL,:lot,:sku,CURDATE(),:worker,:qty,:good,:bad,:decision,:notes)');
                 $st->execute([
@@ -215,13 +297,59 @@ final class QcRepository
                     'decision' => $decision,
                     'notes' => 'QC đề nghị ' . $id . ' / ' . $qcCode . ': ' . $notes
                 ]);
-                $st = $this->db->prepare("UPDATE de_nghi_dieu_phoi_nhap SET ketQuaQC=:res,maNhanVienQC=:worker,maBienBanQC=:doc,ngayQC=NOW(),yKienQC=:notes,trangThai=:status WHERE maDeNghi=:id");
+                $pnCode = $source['maPhieuNhap'] ?? null;
+                if ($decision === 'DAT' && empty($pnCode)) {
+                    $pnCode = $this->generateSequentialCode('phieu_nhap_kho', 'maPhieuNhap', 'PNK-');
+                    $stPn = $this->db->prepare("INSERT INTO phieu_nhap_kho
+                        (maPhieuNhap,maDonMua,maKho,maNCC,ngayLap,maNhanVienLap,tongSoLuong,tongTheTich,trangThai,ghiChu)
+                        VALUES (:id,NULL,:warehouse,NULL,NOW(),:worker,:qty,:vol,'CHO_DIEU_PHOI',:note)");
+                    $stPn->execute([
+                        'id' => $pnCode,
+                        'warehouse' => $source['maKho'],
+                        'worker' => $qcWorker,
+                        'qty' => $source['soLuong'],
+                        'vol' => $source['tongTheTich'],
+                        'note' => '[Đề nghị ' . $id . '] Loại: ' . $source['loaiNguon'] . '; nguồn: ' . ($source['maChungTuNguon'] ?? '-') . '; ' . ($source['ghiChu'] ?? ''),
+                    ]);
+                    $stCt = $this->db->prepare('INSERT INTO chi_tiet_phieu_nhap_kho
+                        (maPhieuNhap,maLo,maSKU,soLuong,donGia,thanhTien,theTichDonVi,tongTheTich)
+                        VALUES (:pn,:lot,:sku,:qty,0,0,:unit,:vol)');
+                    $stCt->execute([
+                        'pn' => $pnCode,
+                        'lot' => $source['maLo'],
+                        'sku' => $source['maSKU'],
+                        'qty' => $source['soLuong'],
+                        'unit' => $source['theTichDonVi'],
+                        'vol' => $source['tongTheTich'],
+                    ]);
+                    $stBb = $this->db->prepare('UPDATE bien_ban_kiem_tra_chat_luong SET maPhieuNhap=:pn WHERE maBienBanQC=:doc AND maPhieuNhap IS NULL');
+                    $stBb->execute(['pn' => $pnCode, 'doc' => $legacyId]);
+
+                    $mirrorCode = $this->generateSequentialCode('qc_phieu_kiem_tra', 'maPhieuQC', 'QC-');
+                    $stMir = $this->db->prepare("INSERT INTO qc_phieu_kiem_tra
+                        (maPhieuQC,loaiNghiepVu,maChungTu,lanKiem,ketQuaQC,maNhanVienQC,ngayKiemTra,ghiChu)
+                        VALUES (:qc,'NHAP',:pn,1,'DAT',:worker,NOW(),:notes)");
+                    $stMir->execute([
+                        'qc' => $mirrorCode,
+                        'pn' => $pnCode,
+                        'worker' => $qcWorker,
+                        'notes' => 'Kế thừa QC đề nghị ' . $id . ' / ' . $qcCode,
+                    ]);
+                    $stMirCt = $this->db->prepare('INSERT INTO qc_chi_tiet_kiem_tra
+                        (maPhieuQC,maSKU,maLo,soLuongKiemTra,soLuongDat,soLuongKhongDat,ketQua)
+                        SELECT :newCode,maSKU,maLo,soLuongKiemTra,soLuongDat,soLuongKhongDat,ketQua
+                        FROM qc_chi_tiet_kiem_tra WHERE maPhieuQC=:oldCode');
+                    $stMirCt->execute(['newCode' => $mirrorCode, 'oldCode' => $qcCode]);
+                }
+
+                $st = $this->db->prepare("UPDATE de_nghi_dieu_phoi_nhap SET ketQuaQC=:res,maNhanVienQC=:worker,maBienBanQC=:doc,ngayQC=NOW(),yKienQC=:notes,trangThai=:status,maPhieuNhap=:pn WHERE maDeNghi=:id");
                 $st->execute([
                     'res' => $decision,
                     'worker' => $qcWorker,
                     'doc' => $legacyId,
                     'notes' => $notes,
                     'status' => $decision === 'DAT' ? 'CHO_QLK' : 'TU_CHOI',
+                    'pn' => $pnCode,
                     'id' => $id
                 ]);
                 // Hàng trả về do LKH khai báo có hai mã nguồn: đề nghị và biên bản trả.
@@ -242,7 +370,7 @@ final class QcRepository
                         $s = $this->db->prepare('UPDATE qc_phieu_kiem_tra SET ketQuaQC=:res,maNhanVienQC=:worker,ngayKiemTra=NOW(),ghiChu=:notes WHERE maPhieuQC=:code');
                         $s->execute(['res' => $decision, 'worker' => $qcWorker, 'notes' => 'Kế thừa QC đề nghị ' . $id . ' / ' . $qcCode, 'code' => $returnQC]);
                     } else {
-                        $returnQC = 'QC-R-' . strtoupper(bin2hex(random_bytes(6)));
+                        $returnQC = $this->generateSequentialCode('qc_phieu_kiem_tra', 'maPhieuQC', 'QC-');
                         $attempt = $returnLast ? ((int) $returnLast['lanKiem'] + 1) : 1;
                         $s = $this->db->prepare("INSERT INTO qc_phieu_kiem_tra
                             (maPhieuQC,loaiNghiepVu,maChungTu,lanKiem,ketQuaQC,maNhanVienQC,ngayKiemTra,ghiChu)
@@ -272,7 +400,7 @@ final class QcRepository
                 foreach ($ready as $item) {
                     if ($item['bad'] > 0)
                         $upd->execute(['status' => 'CACH_LY', 'lot' => $item['lot'], 'lot2' => $item['lot']]);
-                    elseif ($kind === 'DE_NGHI_NHAP' && $decision === 'DAT')
+                    elseif (in_array($kind, ['DE_NGHI_NHAP', 'NHAP'], true) && $decision === 'DAT')
                         $upd->execute(['status' => 'DAT', 'lot' => $item['lot'], 'lot2' => $item['lot']]);
                 }
             }
@@ -283,5 +411,26 @@ final class QcRepository
                 $this->db->rollBack();
             throw $e;
         }
+    }
+
+    private function generateSequentialCode(string $table, string $column, string $prefix): string
+    {
+        $monthPrefix = $prefix . date('ym') . '-';
+        $stmt = $this->db->prepare("SELECT {$column} FROM {$table} WHERE {$column} LIKE :prefix ORDER BY CHAR_LENGTH({$column}) DESC, {$column} DESC LIMIT 1 FOR UPDATE");
+        $stmt->execute(['prefix' => $monthPrefix . '%']);
+        $last = $stmt->fetchColumn();
+        $next = 1;
+        if ($last && preg_match('/-(\d+)$/', (string) $last, $m)) {
+            $next = (int) $m[1] + 1;
+        }
+        $checkStmt = $this->db->prepare("SELECT 1 FROM {$table} WHERE {$column} = :code LIMIT 1");
+        do {
+            $candidate = $monthPrefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+            $checkStmt->execute(['code' => $candidate]);
+            if (!$checkStmt->fetchColumn()) {
+                return $candidate;
+            }
+            $next++;
+        } while (true);
     }
 }

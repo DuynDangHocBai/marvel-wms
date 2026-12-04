@@ -14,7 +14,7 @@
         <div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-1" style="font-size: 11px;">
-                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kế hoạch</a></li>
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kế hoạch &amp; Sản xuất</a></li>
                     <li class="breadcrumb-item active">Đề nghị mua NVL</li>
                 </ol>
             </nav>
@@ -81,7 +81,7 @@
         <div class="card-header bg-white py-2 border-bottom d-flex align-items-center justify-content-between">
             <div>
                 <strong class="text-dark" style="font-size: 13.5px;"><i class="bi bi-table text-primary me-1"></i> Danh sách đề nghị mua NVL</strong>
-                <span class="badge bg-secondary bg-opacity-10 text-secondary border ms-2" style="font-size: 11px;"><?= count($proposals) ?> đề nghị</span>
+                <span class="badge bg-secondary bg-opacity-10 text-secondary border ms-2" style="font-size: 11px;"><?= (int)($pagination['totalRecords'] ?? count($proposals)) ?> đề nghị</span>
             </div>
             <div class="d-flex gap-1">
                 <button type="button" class="btn btn-outline-success btn-sm" onclick="alert('Xuất báo cáo Excel')">
@@ -161,6 +161,7 @@
                     </tbody>
                 </table>
             </div>
+            <?php \App\Helpers\PaginationHelper::render($pagination ?? []); ?>
         </div>
     </div>
 </div>

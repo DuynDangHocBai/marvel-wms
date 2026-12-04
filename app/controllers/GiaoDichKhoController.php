@@ -21,20 +21,31 @@ class GiaoDichKhoController extends Controller
     }
 
     /**
-     * Màn hình tìm kiếm & danh sách giao dịch kho
+     * Trích xuất và chuẩn hóa bộ lọc tra cứu từ GET
      */
-    public function index(): void
+    private function extractFilters(): array
     {
-        Auth::requireRole(['QLK', 'BGD', 'LKH', 'NVK']);
-
-        $filters = [
+        return [
             'keyword'      => trim((string)$this->get('keyword', '')),
+            'nguon'        => trim((string)$this->get('nguon', '')),
+            'dich'         => trim((string)$this->get('dich', '')),
             'loaiGiaoDich' => trim((string)$this->get('loaiGiaoDich', '')),
-            'maKho'        => trim((string)$this->get('maKho', '')),
             'maSKU'        => trim((string)$this->get('maSKU', '')),
+            'maNhanVien'   => trim((string)$this->get('maNhanVien', '')),
+            'trangThai'    => trim((string)$this->get('trangThai', '')),
             'tuNgay'       => trim((string)$this->get('tuNgay', '')),
             'denNgay'      => trim((string)$this->get('denNgay', '')),
         ];
+    }
+
+    /**
+     * Màn hình tra cứu & danh sách lịch sử dịch chuyển kho (UC 2.1.1)
+     */
+    public function index(): void
+    {
+        Auth::requirePermission('giao-dich-kho', 'index');
+
+        $filters = $this->extractFilters();
 
         if (!empty($filters['tuNgay']) && !empty($filters['denNgay']) && $filters['tuNgay'] > $filters['denNgay']) {
             Flash::error('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
@@ -43,55 +54,118 @@ class GiaoDichKhoController extends Controller
             $transactions = $this->repo->search($filters);
         }
 
-        $summary = [
-            'tongGiaoDich' => count($transactions),
-            'tongNhap'     => 0.0,
-            'tongXuat'     => 0.0,
-        ];
-
-        foreach ($transactions as $row) {
-            $qty = (float)($row['soLuongThayDoi'] ?? 0);
-            if ($row['loaiGiaoDich'] === 'NHAP' || $qty > 0) {
-                $summary['tongNhap'] += abs($qty);
-            } elseif ($row['loaiGiaoDich'] === 'XUAT' || $qty < 0) {
-                $summary['tongXuat'] += abs($qty);
-            }
-        }
+        $filterQuery = http_build_query(array_filter($filters, static fn($v) => $v !== ''));
+        $paged = \App\Helpers\PaginationHelper::paginateArray($transactions);
 
         $this->render('giao_dich_kho/index', [
-            'pageTitle'    => 'Tìm kiếm giao dịch xuất nhập kho',
+            'pageTitle'    => 'Tra cứu lịch sử dịch chuyển kho',
             'filters'      => $filters,
-            'transactions' => $transactions,
-            'summary'      => $summary,
+            'filterQuery'  => $filterQuery,
+            'transactions' => $paged['items'],
+            'pagination'   => $paged['pagination'],
             'warehouses'   => $this->repo->getWarehouses(),
+            'locations'    => $this->repo->getLocations(),
             'products'     => $this->repo->getProducts(),
+            'employees'    => $this->repo->getEmployees(),
         ]);
     }
 
     /**
-     * Xem chi tiết một giao dịch kho
+     * Xuất toàn bộ kết quả lọc ra file CSV/Excel (AF 8.1)
+     */
+    public function export(): void
+    {
+        Auth::requirePermission('giao-dich-kho', 'export');
+
+        $filters = $this->extractFilters();
+        $transactions = (!empty($filters['tuNgay']) && !empty($filters['denNgay']) && $filters['tuNgay'] > $filters['denNgay'])
+            ? []
+            : $this->repo->search($filters);
+
+        $filename = 'lich_su_dich_chuyen_kho_' . date('Ymd_His') . '.csv';
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, [
+            'Mã giao dịch',
+            'Thời gian',
+            'Loại dịch chuyển',
+            'Mã chứng từ',
+            'Loại chứng từ',
+            'Mã SKU',
+            'Tên hàng hóa',
+            'ĐVT',
+            'Số lô',
+            'Kho / Vị trí nguồn',
+            'Kho / Vị trí đích',
+            'Số lượng thay đổi',
+            'Tồn trước',
+            'Tồn sau',
+            'Người thực hiện',
+            'Trạng thái',
+            'Ghi chú',
+        ]);
+
+        foreach ($transactions as $gd) {
+            $meta = GiaoDichKhoRepository::describeMovement($gd);
+            fputcsv($out, [
+                '#' . $gd['maGiaoDich'],
+                !empty($gd['ngayGiaoDich']) ? date('d/m/Y H:i', strtotime($gd['ngayGiaoDich'])) : '',
+                $meta['loaiInfo']['label'],
+                $gd['maChungTu'] ?? '',
+                $meta['loaiChungTu'],
+                $gd['maSKU'] ?? '',
+                $gd['tenHang'] ?? '',
+                $gd['donViTinh'] ?? '',
+                $gd['soLo'] ?? ($gd['maLo'] ?? ''),
+                $meta['nguon'],
+                $meta['dich'],
+                $gd['soLuongThayDoi'] ?? 0,
+                $gd['tonTruocGiaoDich'] ?? 0,
+                $gd['tonSauGiaoDich'] ?? 0,
+                $gd['tenNhanVien'] ?? ($gd['maNhanVien'] ?? ''),
+                $meta['trangThai'],
+                $gd['ghiChu'] ?? '',
+            ]);
+        }
+
+        fclose($out);
+        exit;
+    }
+
+    /**
+     * Xem chi tiết một giao dịch kho (AF 8.2 giữ nguyên bộ lọc khi quay lại)
      */
     public function detail(): void
     {
-        Auth::requireRole(['QLK', 'BGD', 'LKH', 'NVK']);
+        Auth::requirePermission('giao-dich-kho', 'detail');
+
+        $filters = $this->extractFilters();
+        $filterQuery = http_build_query(array_filter($filters, static fn($v) => $v !== ''));
+        $backUrl = '?route=giao-dich-kho/index' . ($filterQuery !== '' ? '&' . $filterQuery : '');
 
         $id = (int)$this->get('id', 0);
         if ($id <= 0) {
             Flash::error('Mã giao dịch không hợp lệ.');
-            $this->redirect('?route=giao-dich-kho/index');
+            $this->redirect($backUrl);
             return;
         }
 
         $transaction = $this->repo->findById($id);
         if (!$transaction) {
             Flash::error('Không tìm thấy giao dịch kho tương ứng.');
-            $this->redirect('?route=giao-dich-kho/index');
+            $this->redirect($backUrl);
             return;
         }
 
         $this->render('giao_dich_kho/detail', [
-            'pageTitle'   => 'Chi tiết giao dịch kho #' . $id,
+            'pageTitle'   => 'Chi tiết dịch chuyển kho #' . $id,
             'transaction' => $transaction,
+            'backUrl'     => $backUrl,
         ]);
     }
 }

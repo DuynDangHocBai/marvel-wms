@@ -82,7 +82,7 @@ try {
     // -------------------------------------------------------------
     echo "\n3. Kiểm tra thuật toán gợi ý tự động phân bổ FEFO:\n";
     // LSX2610001 cần 8 kg NVL001. LO_NVL001_EXP có 5 kg, LO_NVL001_01 có 25 kg
-    $suggestion = $service->suggestFEFO('LSX2610001', 'K001');
+    $suggestion = $service->suggestFEFO('LSX2610001', 'K_NVL01');
     assertTest(!empty($suggestion), "Tạo gợi ý phân bổ tự động thành công", $passed, $failed);
     
     $nvl1Allocations = array_filter($suggestion, fn($item) => $item['maSKU'] === 'NVL001');
@@ -98,13 +98,13 @@ try {
     // -------------------------------------------------------------
     echo "\n4. Kiểm tra validate dữ liệu đầu vào:\n";
     // 4.1 Số lượng <= 0
-    $valZero = $service->validateAllocation('LSX2610001', 'K001', [
+    $valZero = $service->validateAllocation('LSX2610001', 'K_NVL01', [
         ['maLo' => 'LO_NVL001_EXP', 'maViTri' => 'VT000002', 'maSKU' => 'NVL001', 'soLuongPhanBo' => 0]
     ]);
     assertTest(!$valZero['valid'], "Chặn khi số lượng phân bổ <= 0", $passed, $failed);
 
     // 4.2 Vượt tồn khả dụng của lô (LO_NVL001_EXP chỉ có 5 kg, thử phân bổ 10 kg)
-    $valExceed = $service->validateAllocation('LSX2610001', 'K001', [
+    $valExceed = $service->validateAllocation('LSX2610001', 'K_NVL01', [
         ['maLo' => 'LO_NVL001_EXP', 'maViTri' => 'VT000002', 'maSKU' => 'NVL001', 'soLuongPhanBo' => 10.0]
     ]);
     assertTest(!$valExceed['valid'], "Chặn khi số lượng vượt tồn khả dụng của lô", $passed, $failed);
@@ -112,7 +112,7 @@ try {
         "Đúng thông báo đặc tả: 'Số lượng phân bổ vượt quá số lượng tồn khả dụng.'", $passed, $failed);
 
     // 4.3 Vượt tổng nhu cầu còn lại của lệnh (Cần 8 kg, thử phân bổ 20 kg qua lô khác)
-    $valExceedDemand = $service->validateAllocation('LSX2610001', 'K001', [
+    $valExceedDemand = $service->validateAllocation('LSX2610001', 'K_NVL01', [
         ['maLo' => 'LO_NVL001_01', 'maViTri' => 'VT000001', 'maSKU' => 'NVL001', 'soLuongPhanBo' => 20.0]
     ]);
     assertTest(!$valExceedDemand['valid'], "Chặn khi tổng phân bổ vượt quá nhu cầu cần cấp còn lại của lệnh", $passed, $failed);
@@ -125,7 +125,7 @@ try {
     $alloc1 = [
         ['maLo' => 'LO_NVL001_EXP', 'maViTri' => 'VT000002', 'maSKU' => 'NVL001', 'soLuongPhanBo' => 5.0]
     ];
-    $maPhieu1 = $repo->createAllocation('LSX2610001', 'K001', $alloc1, 'NV002', 'Phân bổ đợt 1 cho LSX2610001');
+    $maPhieu1 = $repo->createAllocation('LSX2610001', 'K_NVL01', $alloc1, 'NV002', 'Phân bổ đợt 1 cho LSX2610001');
     assertTest(!empty($maPhieu1) && str_starts_with($maPhieu1, 'PB-'), "Tạo phiếu phân bổ thành công: {$maPhieu1}", $passed, $failed);
 
     // Kiểm tra ton_kho: soLuongGiuCho tăng 5
@@ -161,7 +161,7 @@ try {
         ['maLo' => 'LO_NVL002_01', 'maViTri' => 'VT000004', 'maSKU' => 'NVL002', 'soLuongPhanBo' => 32.0],
         ['maLo' => 'LO_NVL004_02', 'maViTri' => 'VT000007', 'maSKU' => 'NVL004', 'soLuongPhanBo' => 12.0],
     ];
-    $maPhieu2 = $repo->createAllocation('LSX2610001', 'K001', $alloc2, 'NV002', 'Phân bổ đợt 2 hoàn tất LSX2610001');
+    $maPhieu2 = $repo->createAllocation('LSX2610001', 'K_NVL01', $alloc2, 'NV002', 'Phân bổ đợt 2 hoàn tất LSX2610001');
     assertTest(!empty($maPhieu2), "Tạo phiếu phân bổ đợt 2 thành công: {$maPhieu2}", $passed, $failed);
 
     // Kiểm tra tất cả NVL của LSX2610001 đã phân bổ đủ

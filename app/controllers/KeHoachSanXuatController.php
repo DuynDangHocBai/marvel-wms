@@ -4,10 +4,12 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Auth;
-use App\Core\Csrf;
 use App\Core\Flash;
 use App\Repositories\KeHoachSanXuatRepository;
 
+/**
+ * Controller: Lập và phê duyệt kế hoạch sản xuất (LKH lập, BGD duyệt, QLK xem)
+ */
 class KeHoachSanXuatController extends Controller
 {
     private KeHoachSanXuatRepository $repo;
@@ -27,9 +29,12 @@ class KeHoachSanXuatController extends Controller
             'trangThai' => $this->get('trangThai', '')
         ];
 
-        $this->render('ke-hoach-san-xuat/index', [
+        $paged = \App\Helpers\PaginationHelper::paginateArray($this->repo->getAll($filters));
+
+        $this->render('ke_hoach_san_xuat/index', [
             'pageTitle' => 'Kế hoạch sản xuất',
-            'plans' => $this->repo->getAll($filters),
+            'plans' => $paged['items'],
+            'pagination' => $paged['pagination'],
             'workshops' => $this->repo->getAllWorkshops(),
             'filters' => $filters,
             'canCreate' => Auth::hasRole(['LKH', 'BGD'])
@@ -38,9 +43,9 @@ class KeHoachSanXuatController extends Controller
 
     public function create(): void
     {
-        Auth::requireRole(['LKH', 'BGD']);
+        Auth::requireRole(['LKH']);
 
-        $this->render('ke-hoach-san-xuat/create', [
+        $this->render('ke_hoach_san_xuat/create', [
             'pageTitle' => 'Lập kế hoạch sản xuất mới',
             'workshops' => $this->repo->getAllWorkshops(),
             'orderLines' => $this->repo->getAvailableOrderLines()
@@ -49,7 +54,7 @@ class KeHoachSanXuatController extends Controller
 
     public function store(): void
     {
-        Auth::requireRole(['LKH', 'BGD']);
+        Auth::requireRole(['LKH']);
 
         if (!$this->isPost()) {
             $this->redirect('?route=ke-hoach-san-xuat/index');
@@ -85,7 +90,7 @@ class KeHoachSanXuatController extends Controller
         }
 
         if ($errors) {
-            Flash::error(implode('<br>', $errors));
+            Flash::error(implode('; ', $errors));
             $this->redirect('?route=ke-hoach-san-xuat/create');
             return;
         }
@@ -139,9 +144,69 @@ class KeHoachSanXuatController extends Controller
             return;
         }
 
-        $this->render('ke-hoach-san-xuat/detail', [
+        $this->render('ke_hoach_san_xuat/detail', [
             'pageTitle' => "Chi tiết kế hoạch {$maKeHoach}",
             'plan' => $plan
         ]);
+    }
+
+    /**
+     * Ban Giám Đốc phê duyệt kế hoạch sản xuất.
+     */
+    public function approve(): void
+    {
+        Auth::requireRole(['BGD']);
+
+        if (!$this->isPost() || !$this->validateCsrf()) {
+            $this->redirect('?route=ke-hoach-san-xuat/index');
+            return;
+        }
+
+        $maKeHoach = trim((string)$this->post('maKeHoach', ''));
+        $user = Auth::user();
+
+        try {
+            $this->repo->approvePlan(
+                $maKeHoach,
+                $user['maNhanVien'] ?? 'NV005',
+                $user['maTaiKhoan'] ?? null
+            );
+            Flash::success("Đã phê duyệt kế hoạch sản xuất {$maKeHoach}.");
+        } catch (\Throwable $e) {
+            Flash::error('Không thể phê duyệt kế hoạch: ' . $e->getMessage());
+        }
+
+        $this->redirect('?route=ke-hoach-san-xuat/detail&id=' . urlencode($maKeHoach));
+    }
+
+    /**
+     * Ban Giám Đốc từ chối kế hoạch sản xuất.
+     */
+    public function reject(): void
+    {
+        Auth::requireRole(['BGD']);
+
+        if (!$this->isPost() || !$this->validateCsrf()) {
+            $this->redirect('?route=ke-hoach-san-xuat/index');
+            return;
+        }
+
+        $maKeHoach = trim((string)$this->post('maKeHoach', ''));
+        $lyDo = trim((string)$this->post('lyDoTuChoi', ''));
+        $user = Auth::user();
+
+        try {
+            $this->repo->rejectPlan(
+                $maKeHoach,
+                $user['maNhanVien'] ?? 'NV005',
+                $lyDo,
+                $user['maTaiKhoan'] ?? null
+            );
+            Flash::warning("Đã từ chối kế hoạch sản xuất {$maKeHoach}.");
+        } catch (\Throwable $e) {
+            Flash::error('Không thể từ chối kế hoạch: ' . $e->getMessage());
+        }
+
+        $this->redirect('?route=ke-hoach-san-xuat/detail&id=' . urlencode($maKeHoach));
     }
 }

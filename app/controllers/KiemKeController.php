@@ -4,18 +4,15 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Auth;
-use App\Core\Csrf;
 use App\Core\Flash;
 use App\Core\Database;
-use App\Config\Messages;
 use App\Repositories\KiemKeRepository;
 use App\Services\KiemKeService;
 use PDO;
 
 /**
- * Controller: Cập nhật chênh lệch kiểm kê (UC 2.6.3)
- * Quyền GHI: QLK
- * Quyền XEM: QLK, BGD
+ * Controller: Tra cứu, lập biên bản và cập nhật chênh lệch kiểm kê (UC 2.6.1, 2.6.2, 2.6.3)
+ * Quyền GHI: QLK, QTV | Quyền XEM: QLK, BGD, QTV | Phê duyệt: BGD
  */
 class KiemKeController extends Controller
 {
@@ -83,18 +80,47 @@ class KiemKeController extends Controller
             }
         }
 
+        if (
+            $filters['keyword'] !== '' &&
+            preg_match('/[<>{}\[\];$]/', $filters['keyword'])
+        ) {
+            $errors[] = 'Điều kiện tìm kiếm không hợp lệ';
+        }
+
         // 4. Kiểm tra khoảng thời gian
         if (
             $filters['tuNgay'] !== '' &&
             $filters['denNgay'] !== '' &&
             $filters['tuNgay'] > $filters['denNgay']
         ) {
-            $errors[] = 'Ngày bắt đầu không được lớn hơn ngày kết thúc.';
+            $errors[] = 'Điều kiện tìm kiếm không hợp lệ';
         }
 
         // 5. Thực hiện tìm kiếm nếu điều kiện hợp lệ
         if (empty($errors)) {
             $items = $this->repo->getAll($filters);
+        } else {
+            Flash::error('Điều kiện tìm kiếm không hợp lệ');
+        }
+
+        if ($this->get('export') === '1' && empty($errors)) {
+            $rows = [];
+            foreach ($items as $it) {
+                $rows[] = [
+                    $it['maBienBan'] ?? '',
+                    !empty($it['ngayKiemKe']) ? date('d/m/Y', strtotime($it['ngayKiemKe'])) : '',
+                    $it['tenKho'] ?? ($it['maKho'] ?? ''),
+                    $it['tenNhanVienLap'] ?? ($it['maNhanVienLap'] ?? ''),
+                    $it['soMatHang'] ?? 0,
+                    $it['tongGiaTriChenhLech'] ?? 0,
+                    $it['trangThai'] ?? '',
+                ];
+            }
+            \App\Helpers\PaginationHelper::exportCsv(
+                'bien_ban_kiem_ke_' . date('Ymd_His') . '.csv',
+                ['Mã biên bản', 'Ngày kiểm kê', 'Kho', 'Người lập', 'Số SKU', 'Tổng giá trị chênh lệch', 'Trạng thái'],
+                $rows
+            );
         }
 
         // 6. Lấy danh sách kho cho bộ lọc
@@ -108,16 +134,23 @@ class KiemKeController extends Controller
     ")->fetchAll(PDO::FETCH_ASSOC);
 
         // 7. Kiểm tra quyền
-        $canWrite = Auth::can(self::MODULE, 'update');
+        $canWrite  = Auth::can(self::MODULE, 'update');
+        $canCreate = Auth::can(self::MODULE, 'create') && in_array(Auth::role(), ['QLK', 'QTV'], true);
+        $canDelete = Auth::can(self::MODULE, 'delete') && in_array(Auth::role(), ['QLK', 'QTV'], true);
+
+        $paged = \App\Helpers\PaginationHelper::paginateArray($items);
 
         // 8. Hiển thị kết quả
         $this->render('kiem_ke/index', [
-            'pageTitle' => 'Tra cứu báo cáo kiểm kê',
-            'items'     => $items,
-            'filters'   => $filters,
-            'khoList'   => $khoList,
-            'canWrite'  => $canWrite,
-            'errors'    => $errors,
+            'pageTitle'  => 'Kiểm kê & Chênh lệch kho',
+            'items'      => $paged['items'],
+            'pagination' => $paged['pagination'],
+            'filters'    => $filters,
+            'khoList'    => $khoList,
+            'canWrite'   => $canWrite,
+            'canCreate'  => $canCreate,
+            'canDelete'  => $canDelete,
+            'errors'     => $errors,
         ]);
     }
 
@@ -142,26 +175,40 @@ class KiemKeController extends Controller
             return;
         }
 
-        // RÀNG BUỘC: Biên bản không ở trạng thái DANG_KIEM_KE chỉ được xem
-        if ($record['trangThai'] !== 'DANG_KIEM_KE') {
-            Flash::warning("Biên bản {$maBienBan} đang ở trạng thái \"{$record['trangThai']}\", chỉ được xem thông tin.");
+        // RÀNG BUỘC: Chỉ cho phép cập nhật chênh lệch trên biên bản chưa chốt
+        if (!in_array($record['trangThai'], ['DANG_KIEM_KE', 'CHO_BGD_DUYET'], true)) {
+            Flash::warning("Biên bản {$maBienBan} đã chốt ({$record['trangThai']}), chỉ được xem thông tin.");
             $this->redirect("?route=kiem-ke/detail&id={$maBienBan}");
             return;
         }
 
-        $calculated = $this->service->calculate($record);
-
         // Xử lý POST (Tính chênh lệch hoặc Lưu kết quả)
         if ($this->isPost()) {
             if (!$this->validateCsrf()) {
-                $this->redirect("?route=kiem-ke/update&id={$maBienBan}");
+                $this->redirect("?route=kiem-ke/chenh-lech&id={$maBienBan}");
                 return;
             }
 
+            $postedActual = $this->post('actual', []);
+            if (is_array($postedActual) && !empty($postedActual)) {
+                foreach ($record['chiTiet'] as &$ctLine) {
+                    $lineId = $ctLine['id'] ?? null;
+                    if ($lineId !== null && array_key_exists($lineId, $postedActual)) {
+                        $ctLine['soLuongThucTe'] = $postedActual[$lineId];
+                    }
+                }
+                unset($ctLine);
+            }
+
+            $calculated = $this->service->calculate($record);
             $formAction = $this->post('form_action', 'save');
 
             if ($formAction === 'calculate') {
-                Flash::info('Đã tính toán lại số liệu chênh lệch.');
+                if (!$calculated['valid']) {
+                    Flash::error(implode(' ', $calculated['errors']));
+                } else {
+                    Flash::info('Đã tính toán số liệu chênh lệch kiểm kê.');
+                }
                 $this->render('kiem_ke/update', [
                     'pageTitle'  => 'Cập nhật chênh lệch kiểm kê',
                     'record'     => $record,
@@ -190,12 +237,12 @@ class KiemKeController extends Controller
                         $user['maTaiKhoan'] ?? null
                     );
 
-                    Flash::success(Messages::KK_SUCCESS);
-                    $this->redirect('?route=kiem-ke/index');
+                    Flash::success('Cập nhật chênh lệch kiểm kê thành công');
+                    $this->redirect('?route=kiem-ke/detail&id=' . urlencode($maBienBan));
                     return;
                 } catch (\Throwable $e) {
                     error_log('Lỗi khi lưu kết quả kiểm kê: ' . $e->getMessage());
-                    Flash::error(Messages::KK_EXC_10_1_SAVE_FAILED);
+                    Flash::error('Không thể lưu thông tin chênh lệch');
                 }
             }
         }
@@ -207,8 +254,33 @@ class KiemKeController extends Controller
         ]);
     }
 
-    /** Lập biên bản kiểm kê mới theo use case: chọn kho, kiểm đếm toàn bộ hàng tồn và lưu snapshot. */
+    /**
+     * API JSON: Lấy danh sách hàng hóa tồn kho theo mã kho cho form lập biên bản kiểm kê.
+     */
+    public function itemsByWarehouse(): void
+    {
+        Auth::requirePermission(self::MODULE, 'items-by-warehouse');
+        $maKho = trim((string) $this->get('maKho', ''));
+        if ($maKho === '' || !$this->repo->isActiveWarehouse($maKho)) {
+            $this->json(['ok' => false, 'message' => 'Kho không tồn tại hoặc không hoạt động.', 'items' => []], 404);
+            return;
+        }
+        $this->json([
+            'ok'        => true,
+            'warehouse' => $this->repo->getWarehouseInfo($maKho),
+            'items'     => $this->repo->getStockItemsByWarehouse($maKho),
+        ]);
+    }
 
+    /**
+     * Lưu biên bản kiểm kê mới (POST từ route kiem-ke/store hoặc kiem-ke/create).
+     */
+    public function store(): void
+    {
+        $this->create();
+    }
+
+    /** Lập biên bản kiểm kê mới theo use case 2.6.2. */
     public function create(): void
     {
         Auth::requirePermission(self::MODULE, 'create');
@@ -217,22 +289,23 @@ class KiemKeController extends Controller
         $db = Database::getConnection();
 
         $khoList = $db->query("
-    SELECT maKho, tenKho
-    FROM kho
-    WHERE trangThai = 'HOAT_DONG'
-    ORDER BY maKho ASC
-")->fetchAll(PDO::FETCH_ASSOC);
+            SELECT maKho, tenKho
+            FROM kho
+            WHERE trangThai = 'HOAT_DONG'
+            ORDER BY maKho ASC
+        ")->fetchAll(PDO::FETCH_ASSOC);
 
-        $maKho = trim((string) (
-            $this->get('maKho', '') ?: $this->post('maKho', '')
-        ));
-
+        $maKho = trim((string) ($this->get('maKho', '') ?: $this->post('maKho', '')));
         $ngayKiemKe = (string) $this->post('ngayKiemKe', date('Y-m-d'));
+        $ghiChu = trim((string) $this->post('ghiChu', ''));
 
         $inputActual = $this->post('actual', []);
         $inputActual = is_array($inputActual) ? $inputActual : [];
+        $inputReason = $this->post('reason', []);
+        $inputReason = is_array($inputReason) ? $inputReason : [];
 
         $items = [];
+        $warehouseInfo = null;
         $errors = [];
 
         if ($maKho !== '') {
@@ -241,25 +314,29 @@ class KiemKeController extends Controller
                 $maKho = '';
             } else {
                 $items = $this->repo->getStockItemsByWarehouse($maKho);
+                $warehouseInfo = $this->repo->getWarehouseInfo($maKho);
             }
         }
 
         if ($this->isPost()) {
             if (!$this->validateCsrf()) {
                 $this->render('kiem_ke/create', [
-                    'pageTitle' => 'Lập biên bản kiểm kê kho',
-                    'khoList' => $khoList,
-                    'items' => $items,
-                    'maKho' => $maKho,
-                    'ngayKiemKe' => $ngayKiemKe,
-                    'inputActual' => $inputActual,
-                    'errors' => $errors,
+                    'pageTitle'     => 'Lập biên bản kiểm kê kho',
+                    'khoList'       => $khoList,
+                    'warehouseInfo' => $warehouseInfo,
+                    'items'         => $items,
+                    'maKho'         => $maKho,
+                    'ngayKiemKe'    => $ngayKiemKe,
+                    'ghiChu'        => $ghiChu,
+                    'inputActual'   => $inputActual,
+                    'inputReason'   => $inputReason,
+                    'errors'        => ['Phiên làm việc hết hạn, vui lòng thử lại.'],
                 ]);
                 return;
             }
 
             if ($maKho === '') {
-                $errors[] = 'Vui lòng chọn kho cần kiểm kê.';
+                $errors[] = 'Thông tin kiểm kê không hợp lệ. Vui lòng chọn kho cần kiểm kê.';
             }
 
             if (empty($currentUser['maNhanVien'])) {
@@ -268,49 +345,33 @@ class KiemKeController extends Controller
 
             $today = date('Y-m-d');
             $date = \DateTime::createFromFormat('Y-m-d', $ngayKiemKe);
-
-            if (
-                !$date ||
-                $date->format('Y-m-d') !== $ngayKiemKe ||
-                $ngayKiemKe > $today
-            ) {
+            if (!$date || $date->format('Y-m-d') !== $ngayKiemKe || $ngayKiemKe > $today) {
                 $errors[] = 'Ngày kiểm kê không hợp lệ hoặc lớn hơn ngày hiện tại.';
             }
 
-            if (!$items) {
+            if ($maKho !== '' && !$items) {
                 $errors[] = 'Kho được chọn hiện không có dòng tồn kho để kiểm kê.';
             }
 
-            // Dòng để trống được xem là chưa kiểm đếm.
-            // Dòng đã nhập phải là số hợp lệ và không âm.
-            foreach ($inputActual as $key => $value) {
-                if ($value === '') {
-                    continue;
+            if (!$errors && $items) {
+                $missingLabels = [];
+                $invalidNumber = false;
+                foreach ($items as $item) {
+                    $key = (string) $item['maLo'] . '|' . (string) $item['maViTri'];
+                    $raw = $inputActual[$key] ?? null;
+                    if ($raw === null || trim((string) $raw) === '') {
+                        $missingLabels[] = $item['maSKU'] . ' - ' . $item['tenHang'];
+                        continue;
+                    }
+                    if (!is_scalar($raw) || !is_numeric($raw) || (float) $raw < 0) {
+                        $invalidNumber = true;
+                    }
                 }
-
-                if (
-                    !is_scalar($value) ||
-                    !is_numeric($value) ||
-                    (float) $value < 0
-                ) {
-                    $errors[] = 'Số lượng thực tế phải là số hợp lệ và không được âm (dòng ' .
-                        htmlspecialchars((string) $key, ENT_QUOTES, 'UTF-8') . ').';
-                    break;
-                }
-            }
-
-            // Chỉ chấp nhận các dòng thuộc kho được truy vấn từ database.
-            $allowedKeys = [];
-
-            foreach ($items as $item) {
-                $key = (string) $item['maLo'] . '|' . (string) $item['maViTri'];
-                $allowedKeys[$key] = true;
-            }
-
-            foreach (array_keys($inputActual) as $key) {
-                if (!isset($allowedKeys[(string) $key])) {
-                    $errors[] = 'Dữ liệu số lượng gửi lên không khớp danh sách tồn kho. Vui lòng tải lại trang.';
-                    break;
+                if ($invalidNumber) {
+                    $errors[] = 'Thông tin kiểm kê không hợp lệ. Vui lòng kiểm tra lại số lượng thực tế (không được âm hoặc để trống).';
+                } elseif (!empty($missingLabels)) {
+                    $uniqueMissing = array_values(array_unique($missingLabels));
+                    $errors[] = 'Vui lòng nhập số lượng thực tế cho các mặt hàng chưa kiểm đếm: ' . implode(', ', $uniqueMissing) . '.';
                 }
             }
 
@@ -322,15 +383,16 @@ class KiemKeController extends Controller
                         (string) ($currentUser['maNhanVien'] ?? ''),
                         $items,
                         $inputActual,
-                        $currentUser['maTaiKhoan'] ?? null
+                        $currentUser['maTaiKhoan'] ?? null,
+                        $ghiChu,
+                        $inputReason
                     );
 
-                    Flash::success("Đã lập biên bản kiểm kê {$maBienBan} thành công.");
-
-                    $this->redirect(
-                        '?route=kiem-ke/detail&id=' . urlencode($maBienBan)
-                    );
+                    Flash::success('Lập biên bản kiểm kê thành công (' . $maBienBan . ').');
+                    $this->redirect('?route=kiem-ke/detail&id=' . urlencode($maBienBan));
                     return;
+                } catch (\DomainException|\InvalidArgumentException $e) {
+                    $errors[] = $e->getMessage();
                 } catch (\Throwable $e) {
                     error_log('Lỗi lập biên bản kiểm kê: ' . $e->getMessage());
                     $errors[] = 'Không thể lưu biên bản kiểm kê. Vui lòng kiểm tra dữ liệu và thử lại.';
@@ -339,29 +401,32 @@ class KiemKeController extends Controller
         }
 
         $this->render('kiem_ke/create', [
-            'pageTitle' => 'Lập biên bản kiểm kê kho',
-            'khoList' => $khoList,
-            'items' => $items,
-            'maKho' => $maKho,
-            'ngayKiemKe' => $ngayKiemKe,
-            'inputActual' => $inputActual,
-            'errors' => $errors,
+            'pageTitle'     => 'Lập biên bản kiểm kê kho',
+            'khoList'       => $khoList,
+            'warehouseInfo' => $warehouseInfo,
+            'items'         => $items,
+            'maKho'         => $maKho,
+            'ngayKiemKe'    => $ngayKiemKe,
+            'ghiChu'        => $ghiChu,
+            'inputActual'   => $inputActual,
+            'inputReason'   => $inputReason,
+            'errors'        => $errors,
         ]);
     }
 
-    /** Xóa biên bản chưa chốt; biên bản đã chốt bị từ chối ở Repository. */
+    /** Xóa biên bản chưa chốt (EX 7.1); biên bản đã chốt bị từ chối ở Repository (EX 7.2). */
     public function delete(): void
     {
-        Auth::requirePermission(self::MODULE, 'update');
+        Auth::requirePermission(self::MODULE, 'delete');
         if (!$this->isPost() || !$this->validateCsrf()) {
             $this->redirect('?route=kiem-ke/index');
             return;
         }
-        $maBienBan = (string)$this->post('maBienBan', '');
+        $maBienBan = trim((string) $this->post('maBienBan', ''));
         try {
             $user = Auth::user() ?? [];
             $this->repo->deleteDraft($maBienBan, $user['maTaiKhoan'] ?? null);
-            Flash::success("Đã xóa biên bản {$maBienBan}.");
+            Flash::success('Hủy biên bản kiểm kê thành công');
         } catch (\Throwable $e) {
             Flash::error($e->getMessage());
         }
@@ -389,13 +454,51 @@ class KiemKeController extends Controller
             return;
         }
 
+        $canEdit = Auth::can(self::MODULE, 'update')
+            && in_array(Auth::role(), ['QLK', 'QTV'], true)
+            && in_array($record['trangThai'], ['DANG_KIEM_KE', 'CHO_BGD_DUYET'], true);
+
+        if ($this->isPost() && $this->post('form_action') === 'save_inline') {
+            if (!$canEdit) {
+                Flash::error('Bạn không có quyền hoặc biên bản đã chốt, không thể cập nhật.');
+                $this->redirect('?route=kiem-ke/detail&id=' . urlencode($maBienBan));
+                return;
+            }
+            if (!$this->validateCsrf()) {
+                $this->redirect('?route=kiem-ke/detail&id=' . urlencode($maBienBan) . '&edit=1');
+                return;
+            }
+            try {
+                $user = Auth::user() ?? [];
+                $actual = $this->post('actual', []);
+                $lyDo = $this->post('lyDoChenhLech', null);
+                $this->repo->updateDetailsAndRecalculate(
+                    $maBienBan,
+                    is_array($actual) ? $actual : [],
+                    (string)($user['maNhanVien'] ?? 'NV002'),
+                    $user['maTaiKhoan'] ?? null,
+                    is_string($lyDo) ? $lyDo : null
+                );
+                Flash::success('Cập nhật biên bản kiểm kê thành công');
+                $this->redirect('?route=kiem-ke/detail&id=' . urlencode($maBienBan));
+                return;
+            } catch (\Throwable $e) {
+                Flash::error($e->getMessage());
+                $this->redirect('?route=kiem-ke/detail&id=' . urlencode($maBienBan) . '&edit=1');
+                return;
+            }
+        }
+
         $calculated = $this->service->calculate($record);
+        $isEditMode = $canEdit && ($this->get('edit') === '1');
 
         // Nếu là yêu cầu AJAX trả về JSON hoặc HTML modal
         if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
             $this->render('kiem_ke/detail_modal', [
                 'record'     => $record,
                 'calculated' => $calculated,
+                'canEdit'    => $canEdit,
+                'isEditMode' => $isEditMode,
             ], false);
             return;
         }
@@ -404,6 +507,70 @@ class KiemKeController extends Controller
             'pageTitle'  => "Chi tiết biên bản kiểm kê {$maBienBan}",
             'record'     => $record,
             'calculated' => $calculated,
+            'canEdit'    => $canEdit,
+            'isEditMode' => $isEditMode,
         ]);
+    }
+
+    /**
+     * Ban Giám Đốc phê duyệt điều chỉnh tồn kho theo biên bản kiểm kê.
+     */
+    public function approve(): void
+    {
+        Auth::requireRole(['BGD']);
+
+        if (!$this->isPost() || !$this->validateCsrf()) {
+            $this->redirect('?route=kiem-ke/index');
+            return;
+        }
+
+        $maBienBan = trim((string)$this->post('maBienBan', ''));
+        $yKien = trim((string)$this->post('yKienPheDuyet', 'Ban Giám Đốc phê duyệt điều chỉnh tồn kho.'));
+        $currentUser = Auth::user();
+
+        try {
+            $this->repo->approveBienBan(
+                $maBienBan,
+                $currentUser['maNhanVien'] ?? 'NV005',
+                $yKien,
+                $currentUser['maTaiKhoan'] ?? null
+            );
+            Flash::success("Đã phê duyệt biên bản kiểm kê {$maBienBan}.");
+        } catch (\Throwable $e) {
+            Flash::error('Không thể phê duyệt biên bản kiểm kê: ' . $e->getMessage());
+        }
+
+        $this->redirect('?route=kiem-ke/detail&id=' . urlencode($maBienBan));
+    }
+
+    /**
+     * Ban Giám Đốc từ chối / yêu cầu kiểm đếm lại biên bản kiểm kê.
+     */
+    public function reject(): void
+    {
+        Auth::requireRole(['BGD']);
+
+        if (!$this->isPost() || !$this->validateCsrf()) {
+            $this->redirect('?route=kiem-ke/index');
+            return;
+        }
+
+        $maBienBan = trim((string)$this->post('maBienBan', ''));
+        $lyDo = trim((string)$this->post('lyDoTuChoi', ''));
+        $currentUser = Auth::user();
+
+        try {
+            $this->repo->rejectBienBan(
+                $maBienBan,
+                $currentUser['maNhanVien'] ?? 'NV005',
+                $lyDo,
+                $currentUser['maTaiKhoan'] ?? null
+            );
+            Flash::warning("Đã từ chối biên bản kiểm kê {$maBienBan}.");
+        } catch (\Throwable $e) {
+            Flash::error('Không thể từ chối biên bản kiểm kê: ' . $e->getMessage());
+        }
+
+        $this->redirect('?route=kiem-ke/detail&id=' . urlencode($maBienBan));
     }
 }

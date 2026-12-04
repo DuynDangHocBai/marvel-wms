@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Core\Database;
-use PDO;
 
 /**
  * Service ghi nhận và truy vấn nhật ký hoạt động hệ thống.

@@ -147,7 +147,7 @@ try {
             ['maSKU' => 'SP001', 'soLuongGiao' => 400]
         ]
     ];
-    $code1 = $repo->createOrder($orderData1, 'DA_PHAT', 'NV001', 'TK002');
+    $code1 = $repo->createOrder($orderData1, 'DA_PHAT', 'NV001', 'TK_NVL02');
     assertCheck(!empty($code1), "Lệnh 1 phát thành công với mã: {$code1}");
 
     // Kiểm tra ton_kho không đổi
@@ -178,7 +178,7 @@ try {
             ['maSKU' => 'SP001', 'soLuongGiao' => 400]
         ]
     ];
-    $code2 = $repo->createOrder($orderData2, 'DA_PHAT', 'NV001', 'TK002');
+    $code2 = $repo->createOrder($orderData2, 'DA_PHAT', 'NV001', 'TK_NVL02');
     assertCheck(!empty($code2), "Lệnh 2 (xưởng 2) phát thành công với mã: {$code2}");
 
     // Tồn khả dụng NVL001 tiếp tục giảm thêm 8kg (22 - 8 = 14 kg)

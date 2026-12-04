@@ -72,7 +72,35 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     };
 
-    // 5. Định dạng số thống nhất kiểu vi-VN (formatSo)
+    // 5. Định dạng số thống nhất kiểu vi-VN (formatSo) & theo đơn vị tính (formatSoLuong)
+    window.isIntegerUnit = function (donViTinh = '') {
+        const unit = String(donViTinh || '').trim().toLowerCase();
+        const intUnits = [
+            'hộp', 'gói', 'cái', 'chiếc', 'thùng', 'chai', 'lon',
+            'túi', 'bịch', 'vỉ', 'thanh', 'viên', 'bộ', 'cuộn',
+            'tờ', 'lô', 'kiện'
+        ];
+        return intUnits.includes(unit);
+    };
+
+    window.formatSoLuong = function (val, donViTinh = '') {
+        if (val === null || val === undefined || val === '') {
+            return '0';
+        }
+        const num = Number(val);
+        if (isNaN(num) || Math.abs(num) < 0.000001) return '0';
+        if (window.isIntegerUnit(donViTinh)) {
+            return Math.round(num).toLocaleString('en-US', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            });
+        }
+        return (Math.round(num * 1000) / 1000).toLocaleString('en-US', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 3
+        });
+    };
+
     window.formatSo = function (val, isCurrency = false) {
         if (val === null || val === undefined || val === '') {
             return isCurrency ? '0 đ' : '0';

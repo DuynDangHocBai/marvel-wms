@@ -13,9 +13,9 @@ $loaiBadge = match ($product['loaiHang'] ?? '') {
     <div class="d-flex align-items-center justify-content-between mb-3">
         <div>
             <nav aria-label="breadcrumb">
-                <ol class="breadcrumb mb-1" style="font-size: 11px;">
-                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Kho vận</a></li>
-                    <li class="breadcrumb-item"><a href="?route=products/index" class="text-decoration-none">Hàng hóa</a></li>
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a href="?route=dashboard/index" class="text-decoration-none">Hàng hóa</a></li>
+                    <li class="breadcrumb-item"><a href="?route=products/index" class="text-decoration-none">Danh mục sản phẩm &amp; NVL</a></li>
                     <li class="breadcrumb-item active"><?= htmlspecialchars($product['maSKU']) ?></li>
                 </ol>
             </nav>
@@ -31,14 +31,9 @@ $loaiBadge = match ($product['loaiHang'] ?? '') {
         </div>
 
         <div class="d-flex gap-2">
-            <a href="?route=products/index" class="btn btn-secondary btn-sm">
-                <i class="bi bi-arrow-left"></i> Quay lại
+            <a href="?route=products/index" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
             </a>
-            <?php if (!empty($canWrite)): ?>
-                <a href="?route=products/edit&maSKU=<?= urlencode($product['maSKU']) ?>" class="btn btn-primary btn-sm">
-                    <i class="bi bi-pencil"></i> Chỉnh sửa
-                </a>
-            <?php endif; ?>
         </div>
     </div>
 
@@ -116,4 +111,12 @@ $loaiBadge = match ($product['loaiHang'] ?? '') {
             </div>
         </div>
     </div>
+
+    <?php if (!empty($canWrite)): ?>
+        <div class="d-flex justify-content-end gap-2 mt-3">
+            <a href="?route=products/edit&maSKU=<?= urlencode($product['maSKU']) ?>" class="btn btn-primary btn-sm">
+                <i class="bi bi-pencil me-1"></i> Chỉnh sửa
+            </a>
+        </div>
+    <?php endif; ?>
 </div>

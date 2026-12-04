@@ -4,16 +4,14 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Auth;
-use App\Core\Csrf;
 use App\Core\Flash;
 use App\Config\Messages;
 use App\Repositories\DeNghiMuaRepository;
 use App\Services\DeNghiMuaService;
 
 /**
- * Controller: Lập và theo dõi đề nghị mua NVL (Prompt 3 - LKH)
- * Quyền GHI: LKH
- * Quyền XEM: LKH, QLK, BGD
+ * Controller: Lập và theo dõi đề nghị mua NVL (UC 2.3.3 - LKH)
+ * Quyền GHI: LKH | Quyền XEM: LKH, BGD | Phê duyệt: BGD
  */
 class DeNghiMuaController extends Controller
 {
@@ -40,13 +38,14 @@ class DeNghiMuaController extends Controller
             'maKeHoach' => $this->get('maKeHoach', ''),
         ];
 
-        $proposals = $this->repo->getAllProposals($filters);
+        $paged = \App\Helpers\PaginationHelper::paginateArray($this->repo->getAllProposals($filters));
         $approvedPlans = $this->repo->getApprovedPlans();
         $canCreate = Auth::can(self::MODULE, 'create');
 
         $this->render('de_nghi_mua/index', [
             'pageTitle'     => 'Đề nghị mua nguyên vật liệu',
-            'proposals'     => $proposals,
+            'proposals'     => $paged['items'],
+            'pagination'    => $paged['pagination'],
             'filters'       => $filters,
             'approvedPlans' => $approvedPlans,
             'canCreate'     => $canCreate,
@@ -78,7 +77,7 @@ class DeNghiMuaController extends Controller
                 $planDetail = $calc['plan'];
                 $calculatedItems = $calc['items'];
             } else {
-                Flash::error(implode('<br>', $calc['errors']));
+                Flash::error(implode('; ', $calc['errors']));
             }
         }
 
@@ -131,7 +130,7 @@ class DeNghiMuaController extends Controller
             $validation = $this->service->validateProposalForm($formData);
 
             if (!$validation['valid']) {
-                Flash::error(implode('<br>', $validation['errors']));
+                Flash::error(implode('; ', $validation['errors']));
                 $this->render('de_nghi_mua/create', [
                     'pageTitle'       => 'Lập đề nghị mua NVL mới',
                     'approvedPlans'   => $approvedPlans,
@@ -248,11 +247,71 @@ class DeNghiMuaController extends Controller
         );
 
         if ($res['success']) {
-            Flash::success("Đã hủy đề nghị mua nguyên vật liệu <strong>{$id}</strong> (Trạng thái: Đã hủy).");
+            Flash::success("Đã hủy đề nghị mua nguyên vật liệu {$id}.");
         } else {
             Flash::warning($res['error'] ?? "Không thể hủy đề nghị {$id}.");
         }
 
         $this->redirect('?route=de-nghi-mua/index');
+    }
+
+    /**
+     * Ban Giám Đốc phê duyệt đề nghị mua NVL.
+     */
+    public function approve(): void
+    {
+        Auth::requireRole(['BGD']);
+
+        if (!$this->isPost() || !$this->validateCsrf()) {
+            $this->redirect('?route=de-nghi-mua/index');
+            return;
+        }
+
+        $id = trim((string)$this->post('maDeNghi', ''));
+        $currentUser = Auth::user();
+
+        try {
+            $this->repo->approveProposal(
+                $id,
+                $currentUser['maNhanVien'] ?? 'NV005',
+                $currentUser['maTaiKhoan'] ?? null
+            );
+            Flash::success("Đã phê duyệt đề nghị mua nguyên vật liệu {$id}.");
+        } catch (\Throwable $e) {
+            Flash::error('Không thể phê duyệt đề nghị mua: ' . $e->getMessage());
+        }
+
+        $this->redirect('?route=de-nghi-mua/detail&id=' . urlencode($id));
+    }
+
+    /**
+     * Ban Giám Đốc từ chối đề nghị mua NVL.
+     */
+    public function reject(): void
+    {
+        Auth::requireRole(['BGD']);
+
+        if (!$this->isPost() || !$this->validateCsrf()) {
+            $this->redirect('?route=de-nghi-mua/index');
+            return;
+        }
+
+        $id = trim((string)$this->post('maDeNghi', ''));
+        $lyDo = trim((string)$this->post('lyDoTuChoi', ''));
+        $currentUser = Auth::user();
+
+        try {
+            $this->repo->rejectProposal(
+                $id,
+                $currentUser['maNhanVien'] ?? 'NV005',
+                $lyDo,
+                $currentUser['maTaiKhoan'] ?? null
+            );
+            Flash::warning("Đã từ chối đề nghị mua nguyên vật liệu {$id}.");
+        } catch (\Throwable $e) {
+            Flash::error('Không thể từ chối đề nghị mua: ' . $e->getMessage());
+        }
+
+        $this->redirect('?route=de-nghi-mua/detail&id=' . urlencode($id));
     }
 }

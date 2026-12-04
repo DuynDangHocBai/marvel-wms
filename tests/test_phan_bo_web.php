@@ -26,7 +26,7 @@ $hisRes = httpRequest($baseUrl . '?route=phan-bo/index&tab=history', 'GET', [], 
 echo "3. GET phan-bo/index&tab=history: HTTP " . $hisRes['code'] . " - " . (str_contains($hisRes['body'], 'Lịch sử phiếu phân bổ') ? "PASS" : "FAIL") . PHP_EOL;
 
 // 4. GET phan-bo/create
-$createRes = httpRequest($baseUrl . '?route=phan-bo/create&order_id=LSX2610001&kho_id=K001', 'GET', [], $cookies);
+$createRes = httpRequest($baseUrl . '?route=phan-bo/create&order_id=LSX2610001&kho_id=K_NVL01', 'GET', [], $cookies);
 echo "4. GET phan-bo/create: HTTP " . $createRes['code'] . " - " . (str_contains($createRes['body'], 'Nguyên tắc FEFO') ? "PASS" : "FAIL") . PHP_EOL;
 
 // 5. Test LKH cannot access phan-bo/create (Only QLK has write access)

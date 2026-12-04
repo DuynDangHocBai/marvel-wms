@@ -30,19 +30,21 @@ class MatHangController extends Controller
      */
     public function index(): void
     {
-        Auth::requireRole(['QLK', 'BGD', 'LKH']);
+        Auth::requirePermission('products', 'index');
 
         $search    = $this->get('search', '');
         $loaiHang  = $this->get('loaiHang', '');
         $trangThai = $this->get('trangThai', '');
         $nhomHang  = $this->get('nhomHang', '');
 
-        $products = $this->repo->getAll(
+        $paged = $this->repo->getAllPaginated(
             !empty($search) ? $search : null,
             !empty($loaiHang) ? $loaiHang : null,
             !empty($trangThai) ? $trangThai : null,
             !empty($nhomHang) ? $nhomHang : null
         );
+        $products = $paged['items'];
+        $pagination = $paged['pagination'];
 
         $dsNhomHang   = $this->repo->getDistinctNhomHang();
         $nhomHangList = $this->repo->getNhomHangCounts();
@@ -51,6 +53,7 @@ class MatHangController extends Controller
         $this->render('products/index', [
             'pageTitle'    => 'Hàng hóa',
             'products'     => $products,
+            'pagination'   => $pagination,
             'dsNhomHang'   => $dsNhomHang,
             'nhomHangList' => $nhomHangList,
             'filters'      => [
@@ -92,8 +95,9 @@ class MatHangController extends Controller
                 'maNCC'               => '',
                 'trangThai'           => 'DANG_KINH_DOANH',
             ],
-            'suppliers' => $suppliers,
-            'error'     => null,
+            'suppliers'       => $suppliers,
+            'nhomHangCatalog' => $this->repo->getNhomHangCatalog(),
+            'error'           => null,
         ]);
     }
 
@@ -122,8 +126,9 @@ class MatHangController extends Controller
                 'pageTitle' => 'Thêm sản phẩm mới',
                 'isEdit'    => false,
                 'product'   => $postData,
-                'suppliers' => $suppliers,
-                'error'     => $errorMsg,
+                'suppliers'       => $suppliers,
+                'nhomHangCatalog' => $this->repo->getNhomHangCatalog(),
+                'error'           => $errorMsg,
             ]);
             return;
         }
@@ -138,29 +143,32 @@ class MatHangController extends Controller
                 'pageTitle' => 'Thêm sản phẩm mới',
                 'isEdit'    => false,
                 'product'   => $postData,
-                'suppliers' => $suppliers,
-                'error'     => $errorMsg,
+                'suppliers'       => $suppliers,
+                'nhomHangCatalog' => $this->repo->getNhomHangCatalog(),
+                'error'           => $errorMsg,
             ]);
             return;
         }
 
         // 3. Chuẩn bị payload và lưu CSDL (Basic Flow 8-9 & Exception 9.1)
         try {
+            $loaiHang = $postData['loaiHang'] ?? 'NGUYEN_VAT_LIEU';
+            $isFinished = ($loaiHang === 'THANH_PHAM');
             $payload = [
                 'maSKU'               => $maSKU,
                 'tenHang'             => trim($postData['tenHang']),
-                'loaiHang'            => $postData['loaiHang'] ?? 'NGUYEN_VAT_LIEU',
+                'loaiHang'            => $loaiHang,
                 'nhomHang'            => $postData['nhomHang'] ?? null,
                 'donViTinh'           => trim($postData['donViTinh']),
                 'quyCachDongGoi'      => $postData['quyCachDongGoi'] ?? null,
-                'giaNhap'             => (float)$postData['giaNhap'],
-                'giaBan'              => (float)$postData['giaBan'],
+                'giaNhap'             => $isFinished ? 0.0 : (float)($postData['giaNhap'] ?? 0),
+                'giaBan'              => $isFinished ? (float)($postData['giaBan'] ?? 0) : 0.0,
                 'tonToiThieu'         => (float)($postData['tonToiThieu'] ?? 0),
                 'tonToiDa'            => (float)($postData['tonToiDa'] ?? 0),
                 'coHanSuDung'         => isset($postData['coHanSuDung']) ? (int)$postData['coHanSuDung'] : 1,
                 'soNgayCanhBaoHetHan' => isset($postData['soNgayCanhBaoHetHan']) ? (int)$postData['soNgayCanhBaoHetHan'] : 30,
                 'moTa'                => $postData['moTa'] ?? null,
-                'maNCC'               => !empty($postData['maNCC']) ? $postData['maNCC'] : null,
+                'maNCC'               => $isFinished ? null : (!empty($postData['maNCC']) ? $postData['maNCC'] : null),
                 'trangThai'           => $postData['trangThai'] ?? 'DANG_KINH_DOANH',
             ];
 
@@ -187,8 +195,9 @@ class MatHangController extends Controller
                 'pageTitle' => 'Thêm sản phẩm mới',
                 'isEdit'    => false,
                 'product'   => $postData,
-                'suppliers' => $suppliers,
-                'error'     => $errorMsg,
+                'suppliers'       => $suppliers,
+                'nhomHangCatalog' => $this->repo->getNhomHangCatalog(),
+                'error'           => $errorMsg,
             ]);
         }
     }
@@ -220,8 +229,9 @@ class MatHangController extends Controller
             'pageTitle' => 'Chỉnh sửa thông tin sản phẩm',
             'isEdit'    => true,
             'product'   => $product,
-            'suppliers' => $suppliers,
-            'error'     => null,
+            'suppliers'       => $suppliers,
+            'nhomHangCatalog' => $this->repo->getNhomHangCatalog(),
+            'error'           => null,
         ]);
     }
 
@@ -264,28 +274,31 @@ class MatHangController extends Controller
                 'pageTitle' => 'Chỉnh sửa thông tin sản phẩm',
                 'isEdit'    => true,
                 'product'   => array_merge($oldProduct, $postData),
-                'suppliers' => $suppliers,
-                'error'     => $errorMsg,
+                'suppliers'       => $suppliers,
+                'nhomHangCatalog' => $this->repo->getNhomHangCatalog(),
+                'error'           => $errorMsg,
             ]);
             return;
         }
 
         // 2. Lưu các thay đổi vào CSDL (Alt Flow 3.1 Step 6 & Exception 9.1)
         try {
+            $loaiHang = $postData['loaiHang'] ?? $oldProduct['loaiHang'];
+            $isFinished = ($loaiHang === 'THANH_PHAM');
             $payload = [
                 'tenHang'             => trim($postData['tenHang']),
-                'loaiHang'            => $postData['loaiHang'] ?? $oldProduct['loaiHang'],
+                'loaiHang'            => $loaiHang,
                 'nhomHang'            => $postData['nhomHang'] ?? null,
                 'donViTinh'           => trim($postData['donViTinh']),
                 'quyCachDongGoi'      => $postData['quyCachDongGoi'] ?? null,
-                'giaNhap'             => (float)$postData['giaNhap'],
-                'giaBan'              => (float)$postData['giaBan'],
+                'giaNhap'             => $isFinished ? 0.0 : (float)($postData['giaNhap'] ?? 0),
+                'giaBan'              => $isFinished ? (float)($postData['giaBan'] ?? 0) : 0.0,
                 'tonToiThieu'         => (float)($postData['tonToiThieu'] ?? 0),
                 'tonToiDa'            => (float)($postData['tonToiDa'] ?? 0),
                 'coHanSuDung'         => isset($postData['coHanSuDung']) ? (int)$postData['coHanSuDung'] : 1,
                 'soNgayCanhBaoHetHan' => isset($postData['soNgayCanhBaoHetHan']) ? (int)$postData['soNgayCanhBaoHetHan'] : 30,
                 'moTa'                => $postData['moTa'] ?? null,
-                'maNCC'               => !empty($postData['maNCC']) ? $postData['maNCC'] : null,
+                'maNCC'               => $isFinished ? null : (!empty($postData['maNCC']) ? $postData['maNCC'] : null),
                 'trangThai'           => $postData['trangThai'] ?? $oldProduct['trangThai'],
             ];
 
@@ -312,8 +325,9 @@ class MatHangController extends Controller
                 'pageTitle' => 'Chỉnh sửa thông tin sản phẩm',
                 'isEdit'    => true,
                 'product'   => array_merge($oldProduct, $postData),
-                'suppliers' => $suppliers,
-                'error'     => $errorMsg,
+                'suppliers'       => $suppliers,
+                'nhomHangCatalog' => $this->repo->getNhomHangCatalog(),
+                'error'           => $errorMsg,
             ]);
         }
     }
@@ -323,7 +337,7 @@ class MatHangController extends Controller
      */
     public function show(): void
     {
-        Auth::requireRole(['QLK', 'BGD', 'LKH']);
+        Auth::requirePermission('products', 'detail');
 
         $maSKU = $this->get('maSKU', '');
         if (empty($maSKU)) {
@@ -421,14 +435,23 @@ class MatHangController extends Controller
             return false;
         }
 
-        // 4. Kiểm tra giá nhập (phải là số và > 0)
-        if (!isset($data['giaNhap']) || !is_numeric($data['giaNhap']) || (float)$data['giaNhap'] <= 0) {
-            return false;
-        }
-
-        // 5. Kiểm tra giá bán (phải là số và > 0)
-        if (!isset($data['giaBan']) || !is_numeric($data['giaBan']) || (float)$data['giaBan'] <= 0) {
-            return false;
+        $loaiHang = $data['loaiHang'] ?? 'NGUYEN_VAT_LIEU';
+        if ($loaiHang === 'THANH_PHAM') {
+            // Thành phẩm: bắt buộc Giá bán > 0; Giá vốn không bắt buộc
+            if (!isset($data['giaBan']) || !is_numeric($data['giaBan']) || (float)$data['giaBan'] <= 0) {
+                return false;
+            }
+            if (isset($data['giaNhap']) && $data['giaNhap'] !== '' && (!is_numeric($data['giaNhap']) || (float)$data['giaNhap'] < 0)) {
+                return false;
+            }
+        } else {
+            // Nguyên vật liệu / Bao bì: bắt buộc Giá nhập > 0; Giá bán không bắt buộc
+            if (!isset($data['giaNhap']) || !is_numeric($data['giaNhap']) || (float)$data['giaNhap'] <= 0) {
+                return false;
+            }
+            if (isset($data['giaBan']) && $data['giaBan'] !== '' && (!is_numeric($data['giaBan']) || (float)$data['giaBan'] < 0)) {
+                return false;
+            }
         }
 
         return true;

@@ -1,0 +1,190 @@
+/**
+ * MARVEL WMS - Chế độ Giao diện mềm mại (Soft Modern ERP Theme)
+ * Chỉ kích hoạt khi <html data-ui-theme="soft">. Khi data-ui-theme="default" không ảnh hưởng giao diện gốc.
+ */
+
+/* Nút chuyển chế độ trên Header (dùng cho cả 2 chế độ) */
+.kv-theme-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    line-height: 1.4;
+}
+.kv-theme-toggle-btn:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+}
+html[data-ui-theme="soft"] .kv-theme-toggle-btn {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+}
+html[data-ui-theme="soft"] .kv-theme-toggle-btn:hover {
+    background: #dbeafe;
+    border-color: #60a5fa;
+}
+
+/* 1. Nền & Bảng màu dịu mắt */
+html[data-ui-theme="soft"] body {
+    background-color: #f8fafc;
+    color: #1e293b;
+}
+html[data-ui-theme="soft"] main > div[style*="background-color"] {
+    background-color: #f8fafc !important;
+}
+html[data-ui-theme="soft"] .text-muted,
+html[data-ui-theme="soft"] .text-secondary {
+    color: #64748b !important;
+}
+
+/* 2. Thẻ Card & Khung lọc mềm mại */
+html[data-ui-theme="soft"] .card {
+    border-radius: 12px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 6px 16px rgba(15, 23, 42, 0.02) !important;
+    overflow: hidden;
+}
+html[data-ui-theme="soft"] .card-header {
+    background-color: #ffffff !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+}
+html[data-ui-theme="soft"] .card-footer {
+    background-color: #fafbfc !important;
+    border-top: 1px solid #f1f5f9 !important;
+}
+
+/* 3. Nút bấm & Ô nhập liệu mượt mà */
+html[data-ui-theme="soft"] .btn,
+html[data-ui-theme="soft"] .form-control,
+html[data-ui-theme="soft"] .form-select,
+html[data-ui-theme="soft"] .input-group-text {
+    border-radius: 8px !important;
+    transition: all 0.18s ease;
+}
+html[data-ui-theme="soft"] .form-control,
+html[data-ui-theme="soft"] .form-select {
+    border-color: #e2e8f0;
+    color: #1e293b;
+}
+html[data-ui-theme="soft"] .form-control:focus,
+html[data-ui-theme="soft"] .form-select:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12) !important;
+}
+html[data-ui-theme="soft"] .btn-primary {
+    background-color: #1d4ed8;
+    border-color: #1d4ed8;
+}
+html[data-ui-theme="soft"] .btn-primary:hover {
+    background-color: #1e40af;
+    border-color: #1e40af;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(29, 78, 216, 0.22);
+}
+html[data-ui-theme="soft"] .btn-outline-primary:hover,
+html[data-ui-theme="soft"] .btn-outline-secondary:hover,
+html[data-ui-theme="soft"] .btn-outline-success:hover {
+    transform: translateY(-1px);
+}
+
+/* 4. Bảng dữ liệu & Số liệu thẳng cột */
+html[data-ui-theme="soft"] .table {
+    border-color: #e2e8f0;
+    color: #1e293b;
+}
+html[data-ui-theme="soft"] .table thead th,
+html[data-ui-theme="soft"] .table-light th {
+    background-color: #f8fafc !important;
+    color: #475569 !important;
+    font-weight: 600;
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+html[data-ui-theme="soft"] .table-hover > tbody > tr {
+    transition: background-color 0.15s ease;
+}
+html[data-ui-theme="soft"] .table-hover > tbody > tr:hover > * {
+    background-color: #f1f5f9 !important;
+}
+html[data-ui-theme="soft"] .table td.text-end,
+html[data-ui-theme="soft"] .table th.text-end,
+html[data-ui-theme="soft"] .tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* 5. Badge trạng thái Pastel Pill */
+html[data-ui-theme="soft"] .badge {
+    border-radius: 999px !important;
+    font-weight: 500;
+    padding: 0.35em 0.72em;
+}
+html[data-ui-theme="soft"] .badge.bg-success {
+    background-color: #dcfce7 !important;
+    color: #166534 !important;
+}
+html[data-ui-theme="soft"] .badge.bg-warning {
+    background-color: #fef3c7 !important;
+    color: #92400e !important;
+}
+html[data-ui-theme="soft"] .badge.bg-danger {
+    background-color: #fee2e2 !important;
+    color: #991b1b !important;
+}
+html[data-ui-theme="soft"] .badge.bg-info {
+    background-color: #e0f2fe !important;
+    color: #075985 !important;
+}
+html[data-ui-theme="soft"] .badge.bg-primary {
+    background-color: #dbeafe !important;
+    color: #1e40af !important;
+}
+html[data-ui-theme="soft"] .badge.bg-secondary {
+    background-color: #f1f5f9 !important;
+    color: #475569 !important;
+}
+
+/* 6. Thanh điều hướng & Thanh cuộn */
+html[data-ui-theme="soft"] .kv-topbar {
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+html[data-ui-theme="soft"] .kv-navbar {
+    background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%) !important;
+    box-shadow: 0 2px 8px rgba(30, 58, 138, 0.14);
+}
+html[data-ui-theme="soft"] .kv-nav-tab.active > a,
+html[data-ui-theme="soft"] .kv-nav-tab > a:hover {
+    border-radius: 8px;
+}
+html[data-ui-theme="soft"] .kv-dropdown {
+    border-radius: 10px !important;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.1) !important;
+}
+html[data-ui-theme="soft"] .kv-dropdown-link {
+    border-radius: 6px;
+    transition: background-color 0.15s ease;
+}
+html[data-ui-theme="soft"] ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+html[data-ui-theme="soft"] ::-webkit-scrollbar-track {
+    background: #f1f5f9;
+}
+html[data-ui-theme="soft"] ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+}
+html[data-ui-theme="soft"] ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
