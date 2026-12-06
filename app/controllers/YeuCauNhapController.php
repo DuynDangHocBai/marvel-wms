@@ -132,6 +132,7 @@ class YeuCauNhapController extends Controller
             'pageTitle'  => 'Lập phiếu nhập kho',
             'old'        => $this->post(),
             'isPlanRole' => Auth::role() === 'LKH',
+            'transfers'  => $this->repo->getActiveTransfersForInbound(),
         ]));
     }
 

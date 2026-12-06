@@ -70,8 +70,16 @@ $canCompleteNow = ($st === 'CHO_XUAT' && $qcResult === 'DAT');
                     <div class="fw-semibold"><?= $e($phieu['maChungTuThamChieu'] ?: '—') ?></div>
                 </div>
                 <div class="col-md-3">
-                    <div class="text-muted">Kho xuất</div>
-                    <div class="fw-semibold"><?= $e($phieu['tenKho'] ?? '') ?> (<?= $e($phieu['maKho'] ?? '') ?>)</div>
+                    <div class="text-muted"><?= ($phieu['loaiXuat'] ?? '') === 'XUAT_CHUYEN_KHO' ? 'Kho nguồn → Kho đích' : 'Kho xuất' ?></div>
+                    <div class="fw-semibold">
+                        <?php if (($phieu['loaiXuat'] ?? '') === 'XUAT_CHUYEN_KHO' && !empty($phieu['maKhoDich'])): ?>
+                            <?= $e($phieu['tenKho'] ?? '') ?> (<?= $e($phieu['maKho'] ?? '') ?>)
+                            <i class="bi bi-arrow-right mx-1 text-primary"></i>
+                            <?= $e($phieu['tenKhoDich'] ?? '') ?> (<?= $e($phieu['maKhoDich']) ?>)
+                        <?php else: ?>
+                            <?= $e($phieu['tenKho'] ?? '') ?> (<?= $e($phieu['maKho'] ?? '') ?>)
+                        <?php endif; ?>
+                    </div>
                 </div>
                 <div class="col-md-3">
                     <div class="text-muted">Ngày lập</div>

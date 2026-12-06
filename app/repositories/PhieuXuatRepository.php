@@ -196,13 +196,16 @@ class PhieuXuatRepository
         $sql = "SELECT px.*, k.tenKho, k.diaDiem,
                        nvl.hoTen AS tenNhanVienLap, nvx.hoTen AS tenNhanVienXuat,
                        qc.maPhieuQC, qc.ketQuaQC, qc.ngayKiemTra AS ngayQC, qc.ghiChu AS ghiChuQC,
-                       nvqc.hoTen AS tenNhanVienQC
+                       nvqc.hoTen AS tenNhanVienQC,
+                       pdc.maPhieuDieuChuyen, pdc.maKhoNhap AS maKhoDich, kd.tenKho AS tenKhoDich, pdc.trangThai AS trangThaiDieuChuyen
                 FROM phieu_xuat_kho px
                 JOIN kho k ON px.maKho = k.maKho
                 LEFT JOIN nhan_vien nvl ON px.maNhanVienLap = nvl.maNhanVien
                 LEFT JOIN nhan_vien nvx ON px.maNhanVienXuat = nvx.maNhanVien
                 LEFT JOIN vw_qc_ket_qua_moi_nhat qc ON qc.loaiNghiepVu = 'XUAT' AND qc.maChungTu = px.maPhieuXuat
                 LEFT JOIN nhan_vien nvqc ON qc.maNhanVienQC = nvqc.maNhanVien
+                LEFT JOIN phieu_dieu_chuyen_noi_bo pdc ON px.loaiXuat = 'XUAT_CHUYEN_KHO' AND px.maChungTuThamChieu = pdc.maPhieuDieuChuyen
+                LEFT JOIN kho kd ON pdc.maKhoNhap = kd.maKho
                 WHERE px.maPhieuXuat = :ma
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
@@ -293,15 +296,37 @@ class PhieuXuatRepository
         return compact('warehouses', 'products', 'productionOrders', 'salesOrders', 'fefoLots');
     }
 
+    public function generateMaPhieuDieuChuyen(): string
+    {
+        $prefix = 'PDC-' . date('ym') . '-';
+        $stmt = $this->db->prepare("SELECT maPhieuDieuChuyen FROM phieu_dieu_chuyen_noi_bo WHERE maPhieuDieuChuyen LIKE :p ORDER BY maPhieuDieuChuyen DESC LIMIT 1 FOR UPDATE");
+        $stmt->execute(['p' => $prefix . '%']);
+        $last = $stmt->fetchColumn();
+        $seq = $last ? ((int)substr((string)$last, -4)) + 1 : 1;
+        return $prefix . str_pad((string)$seq, 4, '0', STR_PAD_LEFT);
+    }
+
     public function createOutboundReceipt(array $input, string $employeeId): string
     {
         $loaiXuat = trim((string) ($input['loaiXuat'] ?? 'XUAT_SAN_XUAT'));
         $ref = trim((string) ($input['maChungTuThamChieu'] ?? ''));
         $maKho = trim((string) ($input['maKho'] ?? ''));
-        $maSKU = trim((string) ($input['maSKU'] ?? ''));
-        $maLo = trim((string) ($input['maLo'] ?? ''));
-        $qtyInput = trim((string) ($input['soLuong'] ?? ''));
+        $maKhoDich = trim((string) ($input['maKhoDich'] ?? ''));
         $ghiChu = trim((string) ($input['ghiChu'] ?? ''));
+
+        $rawItems = $input['items'] ?? null;
+        if (!is_array($rawItems)) {
+            if (isset($input['maSKU']) || isset($input['maLo']) || isset($input['soLuong'])) {
+                $rawItems = [[
+                    'maSKU'   => $input['maSKU'] ?? '',
+                    'maLo'    => $input['maLo'] ?? '',
+                    'soLuong' => $input['soLuong'] ?? '',
+                ]];
+            } else {
+                $rawItems = [];
+            }
+        }
+        $items = array_values($rawItems);
 
         if (!in_array($loaiXuat, ['XUAT_SAN_XUAT', 'XUAT_BAN_HANG', 'XUAT_CHUYEN_KHO'], true)) {
             throw new \DomainException('Loại nguồn xuất không hợp lệ.');
@@ -309,47 +334,115 @@ class PhieuXuatRepository
         if ($employeeId === '') {
             throw new \DomainException('Tài khoản chưa liên kết mã nhân viên.');
         }
-        if ($maKho === '' || $maSKU === '' || $maLo === '') {
-            throw new \DomainException('Vui lòng chọn đầy đủ Kho xuất, Mặt hàng và Mã lô.');
+        if ($maKho === '') {
+            throw new \DomainException('Vui lòng chọn Kho xuất.');
         }
-        if (!preg_match('/^\d{1,12}(?:\.\d{1,3})?$/', $qtyInput) || (float) $qtyInput <= 0) {
-            throw new \DomainException('Số lượng xuất phải lớn hơn 0 và tối đa 3 chữ số thập phân.');
+        if (empty($items)) {
+            throw new \DomainException('Phiếu xuất kho phải có ít nhất 1 mặt hàng.');
         }
-        $qty = round((float) $qtyInput, 3);
+        if ($loaiXuat === 'XUAT_CHUYEN_KHO') {
+            if ($maKhoDich === '') {
+                throw new \DomainException('Vui lòng chọn Kho đích cho phiếu xuất điều chuyển.');
+            }
+            if ($maKhoDich === $maKho) {
+                throw new \DomainException('Kho đích phải khác kho nguồn.');
+            }
+        }
 
         $this->db->beginTransaction();
         try {
-            $stProd = $this->db->prepare("SELECT maSKU, giaNhap, giaBan FROM mat_hang WHERE maSKU = :sku");
-            $stProd->execute(['sku' => $maSKU]);
-            $prod = $stProd->fetch(PDO::FETCH_ASSOC);
-            if (!$prod) {
-                throw new \DomainException('Mặt hàng không tồn tại.');
+            $destWh = null;
+            if ($loaiXuat === 'XUAT_CHUYEN_KHO') {
+                $stDest = $this->db->prepare("SELECT * FROM kho WHERE maKho = :k AND trangThai = 'HOAT_DONG' FOR UPDATE");
+                $stDest->execute(['k' => $maKhoDich]);
+                $destWh = $stDest->fetch(PDO::FETCH_ASSOC);
+                if (!$destWh) {
+                    throw new \DomainException("Kho đích {$maKhoDich} không tồn tại hoặc không hoạt động.");
+                }
             }
-            $donGia = (float) ($prod['giaNhap'] > 0 ? $prod['giaNhap'] : $prod['giaBan']);
 
+            $stProd = $this->db->prepare("SELECT maSKU, loaiHang, giaNhap, giaBan FROM mat_hang WHERE maSKU = :sku");
             $stLot = $this->db->prepare("SELECT maLo, maSKU, trangThai, trangThaiChatLuong, ngayHetHan FROM lo_hang WHERE maLo = :lo FOR UPDATE");
-            $stLot->execute(['lo' => $maLo]);
-            $lot = $stLot->fetch(PDO::FETCH_ASSOC);
-            if (!$lot || $lot['maSKU'] !== $maSKU || $lot['trangThai'] !== 'HOAT_DONG' || $lot['trangThaiChatLuong'] !== 'DAT'
-                || ($lot['ngayHetHan'] !== null && $lot['ngayHetHan'] < date('Y-m-d'))) {
-                throw new \DomainException('Lô hàng không hợp lệ, đã hết hạn hoặc chưa đạt chuẩn QA/QC.');
-            }
-
             $stBins = $this->db->prepare("SELECT tk.id, tk.maViTri, tk.soLuongThucTe, tk.soLuongGiuCho,
                     GREATEST(0, tk.soLuongThucTe - tk.soLuongGiuCho) AS khaDung
                 FROM ton_kho tk
                 JOIN vi_tri_luu_kho vt ON vt.maViTri = tk.maViTri
                 WHERE tk.maLo = :lo AND vt.maKho = :kho AND tk.soLuongThucTe > 0
                 ORDER BY khaDung DESC, tk.soLuongThucTe DESC FOR UPDATE");
-            $stBins->execute(['lo' => $maLo, 'kho' => $maKho]);
-            $bins = $stBins->fetchAll(PDO::FETCH_ASSOC);
 
-            $totalAvail = 0.0;
-            foreach ($bins as $b) {
-                $totalAvail += ($loaiXuat === 'XUAT_SAN_XUAT') ? (float) $b['soLuongThucTe'] : (float) $b['khaDung'];
+            $seenPairs = [];
+            $resolvedItems = [];
+
+            foreach ($items as $idx => $row) {
+                $rowNum = $idx + 1;
+                $maSKU = trim((string) ($row['maSKU'] ?? ''));
+                $maLo = trim((string) ($row['maLo'] ?? ''));
+                $qtyInput = trim((string) ($row['soLuong'] ?? ''));
+
+                if ($maSKU === '' || $maLo === '') {
+                    throw new \DomainException("Dòng {$rowNum}: Vui lòng chọn đầy đủ Mặt hàng và Mã lô.");
+                }
+                if (!preg_match('/^\d{1,12}(?:\.\d{1,3})?$/', $qtyInput) || (float) $qtyInput <= 0) {
+                    throw new \DomainException("Dòng {$rowNum}: Số lượng xuất phải lớn hơn 0 và tối đa 3 chữ số thập phân.");
+                }
+                $qty = round((float) $qtyInput, 3);
+
+                $pairKey = $maSKU . '|' . $maLo;
+                if (isset($seenPairs[$pairKey])) {
+                    throw new \DomainException("Dòng {$rowNum}: Trùng mặt hàng {$maSKU} và mã lô {$maLo} trong cùng một phiếu.");
+                }
+                $seenPairs[$pairKey] = true;
+
+                $stProd->execute(['sku' => $maSKU]);
+                $prod = $stProd->fetch(PDO::FETCH_ASSOC);
+                if (!$prod) {
+                    throw new \DomainException("Dòng {$rowNum}: Mặt hàng {$maSKU} không tồn tại.");
+                }
+                if ($loaiXuat === 'XUAT_CHUYEN_KHO' && !\App\Services\SlottingPolicy::warehouseMatches($destWh, $prod)) {
+                    throw new \DomainException("Dòng {$rowNum}: Kho đích {$maKhoDich} không phù hợp loại hàng {$maSKU}.");
+                }
+                $donGia = (float) ($prod['giaNhap'] > 0 ? $prod['giaNhap'] : $prod['giaBan']);
+
+                $stLot->execute(['lo' => $maLo]);
+                $lot = $stLot->fetch(PDO::FETCH_ASSOC);
+                if (!$lot || $lot['maSKU'] !== $maSKU || $lot['trangThai'] !== 'HOAT_DONG' || $lot['trangThaiChatLuong'] !== 'DAT'
+                    || ($lot['ngayHetHan'] !== null && $lot['ngayHetHan'] < date('Y-m-d'))) {
+                    throw new \DomainException("Dòng {$rowNum}: Lô hàng {$maLo} không hợp lệ, đã hết hạn hoặc chưa đạt chuẩn QA/QC.");
+                }
+
+                $stBins->execute(['lo' => $maLo, 'kho' => $maKho]);
+                $bins = $stBins->fetchAll(PDO::FETCH_ASSOC);
+
+                $totalAvail = 0.0;
+                foreach ($bins as $b) {
+                    $totalAvail += ($loaiXuat === 'XUAT_SAN_XUAT') ? (float) $b['soLuongThucTe'] : (float) $b['khaDung'];
+                }
+                if ($totalAvail + 0.0001 < $qty) {
+                    throw new \DomainException("Dòng {$rowNum}: Số lượng xuất vượt quá tồn khả dụng của lô {$maLo} tại kho {$maKho}.");
+                }
+
+                $resolvedItems[] = [
+                    'maSKU'  => $maSKU,
+                    'maLo'   => $maLo,
+                    'qty'    => $qty,
+                    'donGia' => $donGia,
+                    'bins'   => $bins,
+                ];
             }
-            if ($totalAvail + 0.0001 < $qty) {
-                throw new \DomainException("Số lượng xuất vượt quá tồn khả dụng của lô {$maLo} tại kho {$maKho}.");
+
+            if ($loaiXuat === 'XUAT_CHUYEN_KHO') {
+                $maPDC = $this->generateMaPhieuDieuChuyen();
+                $this->db->prepare("INSERT INTO phieu_dieu_chuyen_noi_bo
+                    (maPhieuDieuChuyen, maKhoXuat, maKhoNhap, ngayDieuChuyen, maNhanVienLap, trangThai, ghiChu)
+                    VALUES (:pdc, :kx, :kn, NOW(), :nv, 'CHO_CHUYEN', :note)")
+                    ->execute([
+                        'pdc'  => $maPDC,
+                        'kx'   => $maKho,
+                        'kn'   => $maKhoDich,
+                        'nv'   => $employeeId,
+                        'note' => $ghiChu !== '' ? $ghiChu : null,
+                    ]);
+                $ref = $maPDC;
             }
 
             $maPhieuXuat = $this->generateMaPhieuXuat();
@@ -357,33 +450,36 @@ class PhieuXuatRepository
                 (maPhieuXuat, loaiXuat, maChungTuThamChieu, maKho, ngayLap, maNhanVienLap, trangThai, ghiChu)
                 VALUES (:ma, :loai, :ref, :kho, NOW(), :nv, 'CHO_XUAT', :note)")
                 ->execute([
-                    'ma' => $maPhieuXuat,
+                    'ma'   => $maPhieuXuat,
                     'loai' => $loaiXuat,
-                    'ref' => $ref !== '' ? $ref : null,
-                    'kho' => $maKho,
-                    'nv' => $employeeId,
+                    'ref'  => $ref !== '' ? $ref : null,
+                    'kho'  => $maKho,
+                    'nv'   => $employeeId,
                     'note' => $ghiChu !== '' ? $ghiChu : null,
                 ]);
 
-            $remain = $qty;
             $stCt = $this->db->prepare("INSERT INTO chi_tiet_phieu_xuat_kho
                 (maPhieuXuat, maLo, maViTri, maSKU, soLuong, donGia, thanhTien)
                 VALUES (:px, :lo, :vt, :sku, :qty, :gia, :tt)");
-            foreach ($bins as $b) {
-                if ($remain <= 0.0001) break;
-                $binAvail = ($loaiXuat === 'XUAT_SAN_XUAT') ? (float) $b['soLuongThucTe'] : (float) $b['khaDung'];
-                if ($binAvail <= 0.0001) continue;
-                $take = min($remain, $binAvail);
-                $stCt->execute([
-                    'px' => $maPhieuXuat,
-                    'lo' => $maLo,
-                    'vt' => $b['maViTri'],
-                    'sku' => $maSKU,
-                    'qty' => round($take, 3),
-                    'gia' => $donGia,
-                    'tt' => round($take * $donGia, 2),
-                ]);
-                $remain = round($remain - $take, 3);
+
+            foreach ($resolvedItems as $item) {
+                $remain = $item['qty'];
+                foreach ($item['bins'] as $b) {
+                    if ($remain <= 0.0001) break;
+                    $binAvail = ($loaiXuat === 'XUAT_SAN_XUAT') ? (float) $b['soLuongThucTe'] : (float) $b['khaDung'];
+                    if ($binAvail <= 0.0001) continue;
+                    $take = min($remain, $binAvail);
+                    $stCt->execute([
+                        'px'  => $maPhieuXuat,
+                        'lo'  => $item['maLo'],
+                        'vt'  => $b['maViTri'],
+                        'sku' => $item['maSKU'],
+                        'qty' => round($take, 3),
+                        'gia' => $item['donGia'],
+                        'tt'  => round($take * $item['donGia'], 2),
+                    ]);
+                    $remain = round($remain - $take, 3);
+                }
             }
 
             // Xuất NVL / chuyển kho đã qua phân bổ FEFO -> tự ghi nhận QC ĐẠT để sẵn sàng xuất kho;
@@ -394,10 +490,18 @@ class PhieuXuatRepository
                     (maPhieuQC, loaiNghiepVu, maChungTu, lanKiem, ketQuaQC, maNhanVienQC, ngayKiemTra, ghiChu)
                     VALUES (:qc, 'XUAT', :px, 1, 'DAT', :nv, NOW(), 'Tự động thông qua theo phân bổ FEFO')")
                     ->execute(['qc' => $qcCode, 'px' => $maPhieuXuat, 'nv' => $employeeId]);
-                $this->db->prepare("INSERT INTO qc_chi_tiet_kiem_tra
+                $stQcCt = $this->db->prepare("INSERT INTO qc_chi_tiet_kiem_tra
                     (maPhieuQC, maSKU, maLo, soLuongKiemTra, soLuongDat, soLuongKhongDat, ketQua)
-                    VALUES (:qc, :sku, :lo, :qty, :qty2, 0, 'DAT')")
-                    ->execute(['qc' => $qcCode, 'sku' => $maSKU, 'lo' => $maLo, 'qty' => $qty, 'qty2' => $qty]);
+                    VALUES (:qc, :sku, :lo, :qty, :qty2, 0, 'DAT')");
+                foreach ($resolvedItems as $item) {
+                    $stQcCt->execute([
+                        'qc'   => $qcCode,
+                        'sku'  => $item['maSKU'],
+                        'lo'   => $item['maLo'],
+                        'qty'  => $item['qty'],
+                        'qty2' => $item['qty'],
+                    ]);
+                }
             }
 
             $this->db->commit();
@@ -472,6 +576,11 @@ class PhieuXuatRepository
                 ->execute(['q' => round($totalOut, 3), 'k' => $px['maKho']]);
             $this->db->prepare("UPDATE phieu_xuat_kho SET trangThai = 'DA_XUAT', ngayXuat = NOW(), maNhanVienXuat = :nv WHERE maPhieuXuat = :id")
                 ->execute(['nv' => $employeeId, 'id' => $maPhieuXuat]);
+
+            if (($px['loaiXuat'] ?? '') === 'XUAT_CHUYEN_KHO' && !empty($px['maChungTuThamChieu'])) {
+                $this->db->prepare("UPDATE phieu_dieu_chuyen_noi_bo SET trangThai = 'DANG_CHUYEN' WHERE maPhieuDieuChuyen = :pdc AND trangThai = 'CHO_CHUYEN'")
+                    ->execute(['pdc' => $px['maChungTuThamChieu']]);
+            }
 
             $this->db->commit();
         } catch (\Throwable $e) {

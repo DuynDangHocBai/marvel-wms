@@ -1104,7 +1104,8 @@ class DieuPhoiRepository
         if (!$cur) {
             throw new \InvalidArgumentException("Không tìm thấy vị trí {$maViTri}.");
         }
-        if ($sucChua < (float) ($cur['sucChuaDaSuDung'] ?? 0)) {
+        $usedOrStock = max((float) ($cur['sucChuaDaSuDung'] ?? 0), $this->getLocationStockTotal($maViTri));
+        if ($sucChua < $usedOrStock) {
             throw new \InvalidArgumentException('Sức chứa tối đa không được nhỏ hơn lượng hàng đang lưu trữ tại vị trí.');
         }
 
@@ -1988,6 +1989,13 @@ class DieuPhoiRepository
                 $st = $this->db->prepare("UPDATE phieu_nhap_kho SET trangThai='DA_NHAP',ngayNhap=NOW()
                       WHERE maPhieuNhap=:id AND trangThai='DA_DIEU_PHOI'");
                 $st->execute(['id' => $order['maPhieuNhap']]);
+                $stPnNote = $this->db->prepare('SELECT ghiChu FROM phieu_nhap_kho WHERE maPhieuNhap=:id LIMIT 1');
+                $stPnNote->execute(['id' => $order['maPhieuNhap']]);
+                $pnNote = (string) $stPnNote->fetchColumn();
+                if (preg_match('/^\[DIEU_CHUYEN\s*·\s*(PDC-[A-Z0-9-]+)\]/u', $pnNote, $mPdc)) {
+                    $this->db->prepare("UPDATE phieu_dieu_chuyen_noi_bo SET trangThai='HOAN_THANH' WHERE maPhieuDieuChuyen=:pdc AND trangThai='DANG_CHUYEN'")
+                        ->execute(['pdc' => $mPdc[1]]);
+                }
                 // Hoàn tất biên bản trả khi toàn bộ hàng đã được nhập thực tế.
                 // Cho phép bản cài đặt cũ chưa có migration tiếp tục hoạt động.
                 $hasProposalTable = $this->db->query("SELECT COUNT(*) FROM information_schema.TABLES

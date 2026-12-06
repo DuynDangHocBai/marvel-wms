@@ -182,6 +182,8 @@ class KiemKeController extends Controller
             return;
         }
 
+        $calculated = null;
+
         // Xử lý POST (Tính chênh lệch hoặc Lưu kết quả)
         if ($this->isPost()) {
             if (!$this->validateCsrf()) {
