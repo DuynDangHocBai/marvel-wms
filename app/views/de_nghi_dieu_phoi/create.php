@@ -70,7 +70,7 @@ $warehouse = $warehouse ?? [];
         </select>
       </div>
 
-      <div class="col-md-5">
+      <div class="col-md-4">
         <label class="form-label fw-semibold">Mặt hàng / SKU <span class="text-danger">*</span></label>
         <select class="form-select" name="maSKU" id="productSku" required>
           <option value="">-- Chọn mặt hàng --</option>
@@ -87,9 +87,9 @@ $warehouse = $warehouse ?? [];
       </div>
 
       <div class="col-md-4">
-        <div class="d-flex justify-content-between align-items-center mb-1">
+        <div class="d-flex justify-content-between align-items-center" style="margin-bottom:4px;min-height:17px;">
           <label class="form-label fw-semibold mb-0">Mã lô <span class="text-danger">*</span></label>
-          <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" id="btnGenLot" style="font-size:12px;">
+          <button type="button" class="btn btn-outline-primary btn-sm" id="btnGenLot" style="height:auto;line-height:1.15;padding:1px 7px;font-size:11.5px;">
             <i class="bi bi-magic me-1"></i>Tự sinh mã lô
           </button>
         </div>
@@ -99,7 +99,7 @@ $warehouse = $warehouse ?? [];
         <div class="form-text small" id="lotHint">Gõ mã lô mới hoặc chọn từ danh sách lô hiện có của mặt hàng.</div>
       </div>
 
-      <div class="col-md-3">
+      <div class="col-md-4">
         <label class="form-label fw-semibold">Hạn sử dụng <span id="expiryReqMark" class="text-danger">*</span></label>
         <input type="date" name="ngayHetHan" id="expiryInput" class="form-control" value="<?= $e($old['ngayHetHan'] ?? '') ?>">
       </div>
@@ -109,7 +109,7 @@ $warehouse = $warehouse ?? [];
         <div class="input-group">
           <input type="number" min="0.001" max="999999999999.999" step="0.001" name="soLuong" id="qtyInput"
                  required class="form-control" value="<?= $e($old['soLuong'] ?? '') ?>" placeholder="0">
-          <span class="input-group-text bg-light fw-semibold" id="unitLabel">đơn vị</span>
+          <span class="input-group-text bg-light" id="unitLabel">đơn vị</span>
         </div>
       </div>
 
@@ -200,7 +200,7 @@ $warehouse = $warehouse ?? [];
       opt.dataset.sku = item.maSKU;
       opt.dataset.qty = item.soLuongConLai;
       opt.dataset.kind = item.loaiHang;
-      const qtyText = formatQty(item.soLuongConLai);
+      const qtyText = window.formatSo ? window.formatSo(item.soLuongConLai) : formatQty(item.soLuongConLai);
       opt.textContent = kind === 'MUA_NVL'
         ? `${item.maChungTu} — ${item.tenHang} (Còn chờ nhập: ${qtyText} ${item.donViTinh})`
         : `${item.maChungTu} — ${item.tenHang} (${qtyText} ${item.donViTinh})`;

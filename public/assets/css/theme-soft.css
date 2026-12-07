@@ -72,9 +72,25 @@ html[data-ui-theme="soft"] .input-group-text {
     transition: all 0.18s ease;
 }
 html[data-ui-theme="soft"] .form-control,
-html[data-ui-theme="soft"] .form-select {
+html[data-ui-theme="soft"] .form-select,
+html[data-ui-theme="soft"] .input-group-text {
     border-color: #e2e8f0;
     color: #1e293b;
+}
+html[data-ui-theme="soft"] .input-group-text {
+    background-color: #f8fafc;
+    color: #475569;
+    font-weight: 400;
+    font-size: 12.5px;
+    height: 32px;
+}
+html[data-ui-theme="soft"] .input-group > :not(:first-child):not(.dropdown-menu):not(.valid-tooltip):not(.valid-feedback):not(.invalid-tooltip):not(.invalid-feedback) {
+    border-top-left-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
+}
+html[data-ui-theme="soft"] .input-group > :not(:last-child):not(.dropdown-toggle):not(.dropdown-menu):not(.form-floating) {
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
 }
 html[data-ui-theme="soft"] .form-control:focus,
 html[data-ui-theme="soft"] .form-select:focus {

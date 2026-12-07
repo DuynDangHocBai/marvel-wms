@@ -209,7 +209,7 @@ if (empty($oldItems)) {
         opt.value = o.maChungTu;
         opt.dataset.sku = o.maSKU;
         opt.dataset.qty = o.soLuongCanXuat;
-        opt.textContent = `${o.maChungTu} — ${o.maSKU}: ${o.tenHang} (Cần xuất: ${formatQty(o.soLuongCanXuat)} ${o.donViTinh})`;
+        opt.textContent = `${o.maChungTu} — ${o.maSKU}: ${o.tenHang} (Cần xuất: ${window.formatSo ? window.formatSo(o.soLuongCanXuat) : formatQty(o.soLuongCanXuat)} ${o.donViTinh})`;
         refSelect.appendChild(opt);
       });
     } else if (type === 'XUAT_BAN_HANG') {
@@ -218,7 +218,7 @@ if (empty($oldItems)) {
         opt.value = o.maChungTu;
         opt.dataset.sku = o.maSKU;
         opt.dataset.qty = o.soLuongCanXuat;
-        opt.textContent = `${o.maChungTu} — ${o.maSKU}: ${o.tenHang} (Đặt: ${formatQty(o.soLuongCanXuat)} ${o.donViTinh})`;
+        opt.textContent = `${o.maChungTu} — ${o.maSKU}: ${o.tenHang} (Đặt: ${window.formatSo ? window.formatSo(o.soLuongCanXuat) : formatQty(o.soLuongCanXuat)} ${o.donViTinh})`;
         refSelect.appendChild(opt);
       });
     }
@@ -290,7 +290,7 @@ if (empty($oldItems)) {
       opt.dataset.avail = avail;
       const lotLabel = l.soLo ? `${l.soLo} (${l.maLo})` : l.maLo;
       const fefoTag = idx === 0 ? ' [FEFO ưu tiên]' : '';
-      opt.textContent = `${lotLabel} — HSD: ${l.ngayHetHan ? formatDateVi(l.ngayHetHan) : '—'} (Khả dụng: ${formatQty(avail)} ${unit})${fefoTag}`;
+      opt.textContent = `${lotLabel} — HSD: ${l.ngayHetHan ? formatDateVi(l.ngayHetHan) : '—'} (Khả dụng: ${window.formatSo ? window.formatSo(avail) : formatQty(avail)} ${unit})${fefoTag}`;
       lotSel.appendChild(opt);
     });
 
@@ -316,7 +316,7 @@ if (empty($oldItems)) {
       hsdEl.value = opt.dataset.hsd || '';
       const maxAvail = parseFloat(opt.dataset.avail || '0');
       qtyEl.max = maxAvail;
-      availEl.textContent = `${formatQty(maxAvail)} ${unit}`;
+      availEl.textContent = `${window.formatSo ? window.formatSo(maxAvail) : formatQty(maxAvail)} ${unit}`;
       availEl.className = 'row-avail small fw-semibold text-success';
       if (requestedQty !== null && Number.isFinite(requestedQty) && requestedQty > 0) {
         qtyEl.value = formatQty(Math.min(requestedQty, maxAvail));
@@ -493,7 +493,7 @@ if (empty($oldItems)) {
       }
       if (qtyVal > maxAvail + 0.0001) {
         e.preventDefault();
-        alert(`Dòng ${i + 1}: Số lượng xuất (${formatQty(qtyVal)}) vượt quá tồn khả dụng của lô (${formatQty(maxAvail)}).`);
+        alert(`Dòng ${i + 1}: Số lượng xuất (${window.formatSo ? window.formatSo(qtyVal) : formatQty(qtyVal)}) vượt quá tồn khả dụng của lô (${window.formatSo ? window.formatSo(maxAvail) : formatQty(maxAvail)}).`);
         tr.querySelector('.row-qty').focus();
         return;
       }

@@ -40,24 +40,25 @@ class DeNghiMuaService
             ];
         }
 
-        $items = $this->repo->getNVLDemandForPlan($maKeHoach);
+        $allItems = $this->repo->getNVLDemandForPlan($maKeHoach);
+        $items = [];
 
-        foreach ($items as &$item) {
+        foreach ($allItems as $item) {
+            if ((float)($item['soLuongDeXuat'] ?? 0) <= 0) {
+                continue;
+            }
             $item['soLuongMua'] = (float)$item['soLuongDeXuat'];
             $item['thanhTien'] =
                 (float)$item['soLuongMua'] * (float)($item['giaNhap'] ?? 0);
-
-            if ((float)$item['soLuongDeXuat'] <= 0) {
-                $item['canhBaoTonDu'] = Messages::DNM_EXC_5_1_NOT_NEEDED;
-            }
+            $items[] = $item;
         }
-        unset($item);
 
         return [
             'valid' => true,
             'errors' => [],
             'plan' => $plan,
             'items' => $items,
+            'allSufficient' => !empty($allItems) && empty($items),
         ];
     }
 

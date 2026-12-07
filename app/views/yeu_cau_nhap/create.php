@@ -423,7 +423,7 @@ if (empty($oldItems)) {
       opt.dataset.sku = item.maSKU;
       opt.dataset.qty = item.soLuongConLai;
       opt.dataset.kind = item.loaiHang;
-      const qtyText = formatQty(item.soLuongConLai);
+      const qtyText = window.formatSo ? window.formatSo(item.soLuongConLai) : formatQty(item.soLuongConLai);
       opt.textContent = kind === 'MUA_NVL'
         ? `${item.maChungTu} — ${item.tenHang} (Còn chờ nhập: ${qtyText} ${item.donViTinh})`
         : `${item.maChungTu} — ${item.tenHang} (${qtyText} ${item.donViTinh})`;

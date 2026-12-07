@@ -204,9 +204,9 @@ $e = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     }
 
     function fmtQty(n, unit = '') {
-        const num = Number(n);
-        if (!Number.isFinite(num)) return '0';
-        const formatted = Number.isInteger(num) ? String(num) : num.toFixed(3).replace(/\.?0+$/, '');
+        const formatted = typeof window.formatSoLuong === 'function'
+            ? window.formatSoLuong(n, unit)
+            : (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
         return unit ? `${formatted} ${unit}` : formatted;
     }
 

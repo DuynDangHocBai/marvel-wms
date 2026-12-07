@@ -70,12 +70,14 @@ class DeNghiMuaController extends Controller
         }
         $planDetail = null;
         $calculatedItems = [];
+        $allSufficient = false;
 
         if (!empty($selectedPlanId)) {
             $calc = $this->service->calculateProposalFromPlan($selectedPlanId);
             if ($calc['valid']) {
                 $planDetail = $calc['plan'];
                 $calculatedItems = $calc['items'];
+                $allSufficient = !empty($calc['allSufficient']);
             } else {
                 Flash::error(implode('; ', $calc['errors']));
             }
@@ -138,6 +140,7 @@ class DeNghiMuaController extends Controller
                     'selectedPlanId'  => $selectedPlanId,
                     'planDetail'      => $planDetail,
                     'calculatedItems' => $calculatedItems,
+                    'allSufficient'   => $allSufficient,
                     'formData'        => $formData,
                     'currentUser'     => $currentUser,
                 ]);
@@ -164,6 +167,7 @@ class DeNghiMuaController extends Controller
                     'selectedPlanId'  => $selectedPlanId,
                     'planDetail'      => $planDetail,
                     'calculatedItems' => $calculatedItems,
+                    'allSufficient'   => $allSufficient,
                     'formData'        => $formData,
                     'currentUser'     => $currentUser,
                 ]);
@@ -178,6 +182,7 @@ class DeNghiMuaController extends Controller
             'selectedPlanId'  => $selectedPlanId,
             'planDetail'      => $planDetail,
             'calculatedItems' => $calculatedItems,
+            'allSufficient'   => $allSufficient,
             'formData'        => [
                 'ngayCanHang' => date('Y-m-d', strtotime('+7 days')),
                 'lyDo'        => '',

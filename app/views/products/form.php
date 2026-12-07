@@ -47,7 +47,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
             </div>
             <div class="card-body">
                 <div class="row g-3">
-                    <div class="col-md-3">
+                    <div class="col-md-4">
                         <label class="form-label" for="maSKU">Mã hàng (SKU) <span class="text-danger">*</span></label>
                         <input type="text"
                                id="maSKU"
@@ -59,7 +59,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                                value="<?= htmlspecialchars($product['maSKU'] ?? '') ?>">
                     </div>
 
-                    <div class="col-md-5">
+                    <div class="col-md-4">
                         <label class="form-label" for="tenHang">Tên hàng <span class="text-danger">*</span></label>
                         <input type="text"
                                id="tenHang"
@@ -79,7 +79,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                         </select>
                     </div>
 
-                    <div class="col-md-3">
+                    <div class="col-md-4">
                         <label class="form-label" for="donViTinh">Đơn vị tính (ĐVT) <span class="text-danger">*</span></label>
                         <input type="text"
                                id="donViTinh"
@@ -122,7 +122,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                         </select>
                     </div>
 
-                    <div class="col-md-5">
+                    <div class="col-md-4">
                         <label class="form-label" for="quyCachDongGoi">Quy cách đóng gói</label>
                         <input type="text"
                                id="quyCachDongGoi"

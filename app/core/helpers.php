@@ -25,14 +25,19 @@ if (!function_exists('formatSo')) {
             return number_format(round($num), 0, ',', '.') . ' đ';
         }
 
-        // Nếu là số nguyên (hoặc phần thập phân bằng 0), không hiển thị .00
-        if (floor($num) == $num) {
-            return number_format($num, 0, '.', ',');
+        $rounded = round($num, 2);
+        if (abs($rounded) < 0.000001) {
+            return '0';
         }
 
-        // Nếu có phần thập phân thực sự: tối đa 3 chữ số thập phân và bỏ các số 0 thừa
-        $formatted = number_format($num, 3, '.', ',');
-        return rtrim(rtrim($formatted, '0'), '.');
+        // Nếu là số nguyên (sau làm tròn 2 chữ số), không hiển thị phần thập phân
+        if (floor($rounded) == $rounded) {
+            return number_format($rounded, 0, ',', '.');
+        }
+
+        // Số lẻ: tối đa 2 chữ số thập phân, bỏ số 0 thừa, phân cách kiểu Việt Nam
+        $formatted = number_format($rounded, 2, ',', '.');
+        return rtrim(rtrim($formatted, '0'), ',');
     }
 }
 
@@ -71,13 +76,17 @@ if (!function_exists('formatSoLuong')) {
             return '0';
         }
         if (isIntegerUnit($donViTinh)) {
-            return number_format((float) round($num), 0, '.', ',');
+            return number_format((float) round($num), 0, ',', '.');
         }
-        if (floor($num) == $num) {
-            return number_format($num, 0, '.', ',');
+        $rounded = round($num, 2);
+        if (abs($rounded) < 0.000001) {
+            return '0';
         }
-        $formatted = number_format($num, 3, '.', ',');
-        return rtrim(rtrim($formatted, '0'), '.');
+        if (floor($rounded) == $rounded) {
+            return number_format($rounded, 0, ',', '.');
+        }
+        $formatted = number_format($rounded, 2, ',', '.');
+        return rtrim(rtrim($formatted, '0'), ',');
     }
 }
 

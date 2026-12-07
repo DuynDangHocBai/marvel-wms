@@ -16,6 +16,8 @@ use App\Core\Csrf;
 $ngayCanHang = $formData['ngayCanHang'] ?? date('Y-m-d', strtotime('+7 days'));
 $lyDo = $formData['lyDo'] ?? '';
 $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedItems;
+$allSufficient = !empty($allSufficient);
+$isPlanSufficientEmpty = $allSufficient && !empty($selectedPlanId) && empty($displayItems);
 ?>
 
 <div class="p-3" style="background-color: #f8f9fa; min-height: calc(100vh - 120px);">
@@ -161,7 +163,11 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
             </div>
 
             <div class="card-body p-0">
-                <div class="table-responsive">
+                <div id="allSufficientNotice" class="alert alert-success m-3 py-3 small <?= $isPlanSufficientEmpty ? '' : 'd-none' ?>">
+                    <i class="bi bi-check-circle-fill me-2"></i>
+                    Tồn kho và hàng đang về đã đủ cho kế hoạch này, không cần đề nghị mua
+                </div>
+                <div class="table-responsive<?= $isPlanSufficientEmpty ? ' d-none' : '' ?>" id="proposalTableWrap">
 
                     <table
                         class="table table-bordered table-hover align-middle mb-0"
@@ -341,7 +347,9 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
 
                 <button
                     type="submit"
+                    id="saveProposalBtn"
                     class="btn btn-success btn-sm px-3"
+                    <?= $isPlanSufficientEmpty ? 'disabled' : '' ?>
                     onclick="return confirmSubmit()">
                     <i class="bi bi-send-check me-1"></i>
                     Lưu đề nghị mua
@@ -706,13 +714,23 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
     }
 
 
+    const IS_PLAN_ALL_SUFFICIENT = <?= json_encode($allSufficient && !empty($selectedPlanId)) ?>;
+
     function updateBadgeCount() {
         const rows = document.querySelectorAll('#tableBody tr:not(#emptyRow)');
         const badge = document.getElementById('itemCountBadge');
+        const notice = document.getElementById('allSufficientNotice');
+        const tableWrap = document.getElementById('proposalTableWrap');
+        const saveBtn = document.getElementById('saveProposalBtn');
 
         if (badge) {
             badge.innerText = rows.length + ' mặt hàng';
         }
+
+        const showSufficientEmpty = IS_PLAN_ALL_SUFFICIENT && rows.length === 0;
+        if (notice) notice.classList.toggle('d-none', !showSufficientEmpty);
+        if (tableWrap) tableWrap.classList.toggle('d-none', showSufficientEmpty);
+        if (saveBtn) saveBtn.disabled = showSufficientEmpty;
     }
 
 
@@ -991,9 +1009,9 @@ $displayItems = !empty($formData['items']) ? $formData['items'] : $calculatedIte
         }
         const number = Number(value) || 0;
         if (Math.abs(number) < 0.000001) return '0';
-        return (Math.round(number * 1000) / 1000).toLocaleString('en-US', {
+        return (Math.round(number * 100) / 100).toLocaleString('vi-VN', {
             minimumFractionDigits: 0,
-            maximumFractionDigits: 3
+            maximumFractionDigits: 2
         });
     }
 

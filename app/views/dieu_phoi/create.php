@@ -282,7 +282,9 @@ function updateAllocatedSummary() {
     const v = parseFloat(inp.value || '0');
     if (Number.isFinite(v) && v > 0) total += v;
   });
-  el.textContent = Number.isInteger(total) ? String(total) : total.toFixed(3).replace(/\.?0+$/, '');
+  el.textContent = typeof window.formatSo === 'function'
+    ? window.formatSo(total)
+    : (Math.round(total * 100) / 100).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
 document.querySelectorAll('.alloc-qty-input').forEach(inp => {

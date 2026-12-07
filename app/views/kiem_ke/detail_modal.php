@@ -282,9 +282,11 @@ switch ($record['trangThai']) {
     const tongRongEl = document.getElementById('kkTongRongCell');
 
     function fmtQty(n) {
+        if (typeof window.formatSo === 'function') return window.formatSo(n);
         const num = Number(n);
         if (!Number.isFinite(num)) return '0';
-        return Number.isInteger(num) ? String(num) : num.toFixed(3).replace(/\.?0+$/, '');
+        const rounded = Math.round(num * 100) / 100;
+        return rounded.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     }
 
     function fmtMoney(n) {

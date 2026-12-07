@@ -446,9 +446,9 @@ $workshopJson = json_encode(
         }
         const num = Number(value) || 0;
         if (Math.abs(num) < 0.000001) return '0';
-        return (Math.round(num * 1000) / 1000).toLocaleString('en-US', {
+        return (Math.round(num * 100) / 100).toLocaleString('vi-VN', {
             minimumFractionDigits: 0,
-            maximumFractionDigits: 3
+            maximumFractionDigits: 2
         });
     }
 
