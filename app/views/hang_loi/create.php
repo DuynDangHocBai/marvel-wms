@@ -165,73 +165,41 @@ $lyDo = $input['lyDo'] ?? '';
             </div>
         </div>
 
-        <!-- THẺ 3: TỔNG HỢP GIÁ TRỊ & PREVIEW -->
-        <div class="card shadow-sm border-0 mb-3">
-            <div class="card-header bg-white py-2 px-3 border-bottom">
-                <span class="fw-bold text-primary small"><i class="bi bi-calculator me-1"></i> 3. TỔNG HỢP GIÁ TRỊ ĐỀ XUẤT</span>
-            </div>
-            <div class="card-body p-3">
-                <div class="row g-3 mb-3">
-                    <div class="col-md-4">
-                        <div class="card border p-3">
-                            <small class="text-muted d-block mb-1">SỐ MẶT HÀNG ĐÃ CHỌN</small>
-                            <h4 class="fw-bold mb-0 text-dark" id="kpiSelectedCount">0</h4>
-                            <small class="text-muted">SKU bánh kẹo cần xử lý</small>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="card border p-3">
-                            <small class="text-muted d-block mb-1">TỔNG SỐ LƯỢNG XỬ LÝ</small>
-                            <h4 class="fw-bold mb-0 text-dark" id="kpiTotalQty">0</h4>
-                            <small class="text-muted">Tổng số đơn vị hàng</small>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="card border border-danger p-3 bg-light">
-                            <small class="text-danger fw-semibold d-block mb-1">TỔNG GIÁ TRỊ TẠM TÍNH</small>
-                            <h4 class="fw-bold mb-0 text-danger" id="kpiTotalPrice">0 đ</h4>
-                            <small class="text-muted">Căn cứ để Ban Giám Đốc xem xét</small>
-                        </div>
-                    </div>
+        <?php if ($preview): ?>
+            <div class="alert alert-success py-2 small mb-3">
+                <strong class="d-block mb-2"><i class="bi bi-check-circle me-1"></i> Kết quả tổng hợp từ hệ thống (Đã kiểm tra hợp lệ):</strong>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mặt hàng</th>
+                                <th>Lô / HSD</th>
+                                <th class="text-end">Số lượng xử lý</th>
+                                <th class="text-end">Đơn giá</th>
+                                <th class="text-end">Thành tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($preview['chiTiet'] as $pLine): ?>
+                                <tr>
+                                    <td><strong><?= htmlspecialchars($pLine['tenHang']) ?></strong> (<?= htmlspecialchars($pLine['maSKU']) ?>)</td>
+                                    <td><?= htmlspecialchars($pLine['soLo']) ?> · <?= htmlspecialchars(date('d/m/Y', strtotime($pLine['ngayHetHan']))) ?></td>
+                                    <td class="text-end"><?= formatSo($pLine['soLuongXuLy']) ?> <?= htmlspecialchars($pLine['donViTinh']) ?></td>
+                                    <td class="text-end"><?= formatSo($pLine['donGia'], true) ?></td>
+                                    <td class="text-end fw-bold text-danger"><?= formatSo($pLine['thanhTien'], true) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-light">
+                                <td colspan="4" class="text-end fw-bold">TỔNG GIÁ TRỊ TOÀN BỘ ĐỀ XUẤT:</td>
+                                <td class="text-end fw-bold text-danger fs-6"><?= formatSo($preview['tongGiaTri'], true) ?></td>
+                            </tr>
+                        </tfoot>
+                    </table>
                 </div>
-
-                <?php if ($preview): ?>
-                    <div class="alert alert-success py-2 small mt-3">
-                        <strong class="d-block mb-2"><i class="bi bi-check-circle me-1"></i> Kết quả tổng hợp từ hệ thống (Đã kiểm tra hợp lệ):</strong>
-                        <div class="table-responsive">
-                            <table class="table table-sm table-bordered mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Mặt hàng</th>
-                                        <th>Lô / HSD</th>
-                                        <th class="text-end">Số lượng xử lý</th>
-                                        <th class="text-end">Đơn giá</th>
-                                        <th class="text-end">Thành tiền</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php foreach ($preview['chiTiet'] as $pLine): ?>
-                                        <tr>
-                                            <td><strong><?= htmlspecialchars($pLine['tenHang']) ?></strong> (<?= htmlspecialchars($pLine['maSKU']) ?>)</td>
-                                            <td><?= htmlspecialchars($pLine['soLo']) ?> · <?= htmlspecialchars(date('d/m/Y', strtotime($pLine['ngayHetHan']))) ?></td>
-                                            <td class="text-end"><?= formatSo($pLine['soLuongXuLy']) ?> <?= htmlspecialchars($pLine['donViTinh']) ?></td>
-                                            <td class="text-end"><?= formatSo($pLine['donGia'], true) ?></td>
-                                            <td class="text-end fw-bold text-danger"><?= formatSo($pLine['thanhTien'], true) ?></td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                                <tfoot>
-                                    <tr class="table-light">
-                                        <td colspan="4" class="text-end fw-bold">TỔNG GIÁ TRỊ TOÀN BỘ ĐỀ XUẤT:</td>
-                                        <td class="text-end fw-bold text-danger fs-6"><?= formatSo($preview['tongGiaTri'], true) ?></td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-                    </div>
-                <?php endif; ?>
             </div>
-        </div>
+        <?php endif; ?>
 
         <!-- TOOLBAR BOTTOM -->
         <div class="card shadow-sm border-0 mt-3">
@@ -288,25 +256,7 @@ function calcRow(id) {
 }
 
 function updateTotals() {
-    let count = 0;
-    let totalQty = 0;
-    let totalPrice = 0;
-
-    const checkboxes = document.querySelectorAll('.item-checkbox:checked');
-    checkboxes.forEach(cb => {
-        count++;
-        const id = cb.getAttribute('data-id');
-        const input = document.getElementById('qty_' + id);
-        const row = cb.closest('tr');
-        const price = parseFloat(row.querySelector('.item-price').getAttribute('data-price') || 0);
-        const qty = parseFloat(input.value) || 0;
-        totalQty += qty;
-        totalPrice += (qty * price);
-    });
-
-    document.getElementById('kpiSelectedCount').innerText = count;
-    document.getElementById('kpiTotalQty').innerText = totalQty.toLocaleString('vi-VN');
-    document.getElementById('kpiTotalPrice').innerText = totalPrice.toLocaleString('vi-VN') + ' đ';
+    const count = document.querySelectorAll('.item-checkbox:checked').length;
     document.getElementById('selectedCountText').innerText = 'Đã chọn ' + count + ' mặt hàng';
 }
 
