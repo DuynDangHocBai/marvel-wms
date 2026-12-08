@@ -1,13 +1,13 @@
 <?php
 use App\Core\Csrf;
-
+ 
 $csrfToken = Csrf::generateToken();
 $isEdit = !empty($isEdit);
 $actionUrl = $isEdit ? '?route=products/update' : '?route=products/store';
 $formTitle = $isEdit ? 'Chỉnh sửa thông tin sản phẩm' : 'Thêm hàng hóa mới';
 $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
 ?>
-
+ 
 <div class="p-3" style="background-color: #f8f9fa;">
     <!-- TIÊU ĐỀ TRANG -->
     <div class="d-flex align-items-center justify-content-between mb-3">
@@ -27,7 +27,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
             </a>
         </div>
     </div>
-
+ 
     <!-- KHỐI BÁO LỖI -->
     <?php if (!empty($error)): ?>
         <div class="alert alert-danger py-2 px-3 mb-3 d-flex align-items-center gap-2" style="font-size: 13px;">
@@ -35,11 +35,11 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
             <div><?= htmlspecialchars($error) ?></div>
         </div>
     <?php endif; ?>
-
+ 
     <!-- BIỂU MẪU NHẬP LIỆU -->
     <form id="productForm" method="POST" action="<?= $actionUrl ?>">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
-
+ 
         <!-- CARD 1: THÔNG TIN CƠ BẢN -->
         <div class="card shadow-sm mb-3 border-0">
             <div class="card-header bg-white py-2 border-bottom">
@@ -58,7 +58,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                                placeholder="VD: NVL019, TP011..."
                                value="<?= htmlspecialchars($product['maSKU'] ?? '') ?>">
                     </div>
-
+ 
                     <div class="col-md-4">
                         <label class="form-label" for="tenHang">Tên hàng <span class="text-danger">*</span></label>
                         <input type="text"
@@ -69,7 +69,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                                placeholder="Nhập tên hàng hóa / nguyên vật liệu..."
                                value="<?= htmlspecialchars($product['tenHang'] ?? '') ?>">
                     </div>
-
+ 
                     <div class="col-md-4">
                         <label class="form-label" for="loaiHang">Phân loại <span class="text-danger">*</span></label>
                         <select id="loaiHang" name="loaiHang" class="form-select form-select-sm">
@@ -78,7 +78,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                             <option value="BAO_BI" <?= ($product['loaiHang'] ?? '') === 'BAO_BI' ? 'selected' : '' ?>>Bao bì đóng gói</option>
                         </select>
                     </div>
-
+ 
                     <div class="col-md-4">
                         <label class="form-label" for="donViTinh">Đơn vị tính (ĐVT) <span class="text-danger">*</span></label>
                         <input type="text"
@@ -89,7 +89,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                                placeholder="kg, cái, hộp, bao..."
                                value="<?= htmlspecialchars($product['donViTinh'] ?? '') ?>">
                     </div>
-
+ 
                     <div class="col-md-4">
                         <label class="form-label" for="nhomHang">Nhóm hàng</label>
                         <?php
@@ -121,7 +121,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                             <?php endif; ?>
                         </select>
                     </div>
-
+ 
                     <div class="col-md-4">
                         <label class="form-label" for="quyCachDongGoi">Quy cách đóng gói</label>
                         <input type="text"
@@ -134,7 +134,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                 </div>
             </div>
         </div>
-
+ 
         <!-- CARD 2: GIÁ & ĐỐI TÁC -->
         <div class="card shadow-sm mb-3 border-0">
             <div class="card-header bg-white py-2 border-bottom">
@@ -152,9 +152,9 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                                min="0.01"
                                step="any"
                                placeholder="0"
-                               value="<?= htmlspecialchars($product['giaNhap'] ?? '') ?>">
+                               value="<?= htmlspecialchars(formatInputNumber($product['giaNhap'] ?? '')) ?>">
                     </div>
-
+ 
                     <div class="col-md-3" id="giaBanWrap">
                         <label class="form-label" for="giaBan">Giá bán niêm yết <span class="text-danger">*</span></label>
                         <input type="number"
@@ -165,9 +165,9 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                                min="0.01"
                                step="any"
                                placeholder="0"
-                               value="<?= htmlspecialchars($product['giaBan'] ?? '') ?>">
+                               value="<?= htmlspecialchars(formatInputNumber($product['giaBan'] ?? '')) ?>">
                     </div>
-
+ 
                     <div class="col-md-6" id="maNCCWrap">
                         <label class="form-label" for="maNCC">Nhà cung cấp</label>
                         <select id="maNCC" name="maNCC" class="form-select form-select-sm">
@@ -179,7 +179,20 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                             <?php endforeach; ?>
                         </select>
                     </div>
-
+ 
+                    <div class="col-md-3">
+                        <label class="form-label" for="tonKhoHienTai">Tồn kho hiện tại</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text"
+                                   id="tonKhoHienTai"
+                                   class="form-control form-control-sm text-end fw-bold bg-light"
+                                   value="<?= htmlspecialchars(formatInputNumber($product['tonKho'] ?? 0, $product['donViTinh'] ?? '')) ?>"
+                                   readonly
+                                   tabindex="-1">
+                            <span class="input-group-text"><?= htmlspecialchars($product['donViTinh'] ?? '') ?></span>
+                        </div>
+                    </div>
+ 
                     <div class="col-md-3">
                         <label class="form-label" for="tonToiThieu">Tồn tối thiểu (Min)</label>
                         <input type="number"
@@ -188,9 +201,9 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                                class="form-control form-control-sm text-end"
                                min="0"
                                step="any"
-                               value="<?= htmlspecialchars($product['tonToiThieu'] ?? '0') ?>">
+                               value="<?= htmlspecialchars(formatInputNumber($product['tonToiThieu'] ?? 0, $product['donViTinh'] ?? '')) ?>">
                     </div>
-
+ 
                     <div class="col-md-3">
                         <label class="form-label" for="tonToiDa">Tồn tối đa (Max)</label>
                         <input type="number"
@@ -199,9 +212,9 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                                class="form-control form-control-sm text-end"
                                min="0"
                                step="any"
-                               value="<?= htmlspecialchars($product['tonToiDa'] ?? '0') ?>">
+                               value="<?= htmlspecialchars(formatInputNumber($product['tonToiDa'] ?? 0, $product['donViTinh'] ?? '')) ?>">
                     </div>
-
+ 
                     <div class="col-md-6">
                         <label class="form-label" for="trangThai">Trạng thái</label>
                         <select id="trangThai" name="trangThai" class="form-select form-select-sm">
@@ -213,7 +226,7 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
                             </option>
                         </select>
                     </div>
-
+ 
                     <div class="col-12">
                         <label class="form-label" for="moTa">Ghi chú & Đặc tính lưu kho</label>
                         <textarea id="moTa"
@@ -235,14 +248,14 @@ $submitText = $isEdit ? 'Cập nhật' : 'Lưu sản phẩm';
         </div>
     </form>
 </div>
-
+ 
 <script>
 function confirmCancel() {
     if (confirm("Dữ liệu chưa lưu sẽ bị mất. Bạn có chắc chắn muốn hủy?")) {
         window.location.href = "?route=products/index";
     }
 }
-
+ 
 (() => {
     const catalog = <?= json_encode($nhomHangCatalog ?? ['ALL' => []], JSON_UNESCAPED_UNICODE) ?>;
     const isEdit = <?= !empty($isEdit) ? 'true' : 'false' ?>;
@@ -254,9 +267,9 @@ function confirmCancel() {
     const giaBanWrap = document.getElementById('giaBanWrap');
     const giaBanInput = document.getElementById('giaBan');
     const maNCCSelect = document.getElementById('maNCC');
-
+ 
     if (!loaiSelect || !nhomSelect) return;
-
+ 
     function syncNhomHang() {
         const selectedVal = nhomSelect.value;
         const loai = loaiSelect.value;
@@ -264,7 +277,7 @@ function confirmCancel() {
         const all = Array.isArray(catalog.ALL) ? catalog.ALL : [];
         const primarySet = new Set(primary);
         const others = all.filter(g => !primarySet.has(g));
-
+ 
         nhomSelect.innerHTML = '<option value="">-- Chọn nhóm hàng --</option>';
         if (primary.length > 0) {
             const og1 = document.createElement('optgroup');
@@ -298,11 +311,11 @@ function confirmCancel() {
             nhomSelect.value = selectedVal;
         }
     }
-
+ 
     function syncByLoaiHang(isUserChange = false) {
         const loai = loaiSelect.value;
         const isFinished = (loai === 'THANH_PHAM');
-
+ 
         if (isFinished) {
             if (giaNhapWrap) giaNhapWrap.style.display = 'none';
             if (giaNhapInput) {
@@ -339,7 +352,7 @@ function confirmCancel() {
                 maNCCSelect.classList.remove('bg-light');
             }
         }
-
+ 
         if (maSkuInput && !isEdit) {
             const prefixMap = {
                 NGUYEN_VAT_LIEU: 'VD: NVL019...',
@@ -348,11 +361,12 @@ function confirmCancel() {
             };
             maSkuInput.placeholder = prefixMap[loai] || 'VD: NVL019, SP011...';
         }
-
+ 
         syncNhomHang();
     }
-
+ 
     loaiSelect.addEventListener('change', () => syncByLoaiHang(true));
     syncByLoaiHang(false);
 })();
 </script>
+ 

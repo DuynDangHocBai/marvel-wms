@@ -1,12 +1,12 @@
 <?php
-
+ 
 namespace App\Repositories;
-
+ 
 use App\Core\Database;
 use PDO;
 use Exception;
 use Throwable;
-
+ 
 /**
  * Repository: Quản lý thông tin sản phẩm (Use Case 2.2.2).
  * Phụ trách truy vấn và cập nhật dữ liệu bảng mat_hang và nha_cung_cap.
@@ -14,12 +14,12 @@ use Throwable;
 class MatHangRepository
 {
     private PDO $db;
-
+ 
     public function __construct()
     {
         $this->db = Database::getConnection();
     }
-
+ 
     /**
      * Tra cứu danh sách sản phẩm kèm tên nhà cung cấp (Basic Flow 1-2).
      *
@@ -38,26 +38,26 @@ class MatHangRepository
                 FROM mat_hang m
                 LEFT JOIN nha_cung_cap ncc ON m.maNCC = ncc.maNCC
                 WHERE 1=1";
-
+ 
         $params = [];
-
+ 
         if (!empty($search)) {
             $sql .= " AND (m.maSKU LIKE :search OR m.tenHang LIKE :search2)";
             $kw = '%' . trim($search) . '%';
             $params['search'] = $kw;
             $params['search2'] = $kw;
         }
-
+ 
         if (!empty($loaiHang)) {
             $sql .= " AND m.loaiHang = :loaiHang";
             $params['loaiHang'] = $loaiHang;
         }
-
+ 
         if (!empty($nhomHang)) {
             $sql .= " AND m.nhomHang = :nhomHang";
             $params['nhomHang'] = $nhomHang;
         }
-
+ 
         if (!empty($trangThai)) {
             if ($trangThai === 'DANG_KINH_DOANH' || $trangThai === 'DangKinhDoanh') {
                 $sql .= " AND (m.trangThai = 'DANG_KINH_DOANH' OR m.trangThai = 'DangKinhDoanh')";
@@ -68,14 +68,14 @@ class MatHangRepository
                 $params['trangThai'] = $trangThai;
             }
         }
-
+ 
         $sql .= " ORDER BY m.maSKU ASC";
-
+ 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
-
+ 
     /**
      * Phiên bản phân trang của getAll() (COUNT(*) + LIMIT/OFFSET).
      */
@@ -84,12 +84,12 @@ class MatHangRepository
         $sql = "SELECT m.maSKU, m.tenHang, m.loaiHang, m.nhomHang, m.donViTinh,
                        m.quyCachDongGoi, m.giaNhap, m.giaBan, m.tonToiThieu, m.tonToiDa,
                        m.coHanSuDung, m.soNgayCanhBaoHetHan, m.trangThai,
-                       COALESCE(SUM(t.soLuongThucTe), 0) AS tongTonKho
+                       COALESCE(SUM(t.soLuongThucTe), 0) AS tonKho
                 FROM mat_hang m
                 LEFT JOIN ton_kho t ON m.maSKU = t.maSKU
                 WHERE 1=1";
         $params = [];
-
+ 
         if (!empty($search)) {
             $sql .= " AND (m.maSKU LIKE :search OR m.tenHang LIKE :searchTen)";
             $params[':search'] = '%' . $search . '%';
@@ -107,15 +107,15 @@ class MatHangRepository
             $sql .= " AND m.nhomHang = :nhomHang";
             $params[':nhomHang'] = $nhomHang;
         }
-
+ 
         $sql .= " GROUP BY m.maSKU, m.tenHang, m.loaiHang, m.nhomHang, m.donViTinh,
                            m.quyCachDongGoi, m.giaNhap, m.giaBan, m.tonToiThieu, m.tonToiDa,
                            m.coHanSuDung, m.soNgayCanhBaoHetHan, m.trangThai";
         $sql .= " ORDER BY m.maSKU ASC";
-
+ 
         return \App\Helpers\PaginationHelper::paginateSql($this->db, $sql, $params, $perPage);
     }
-
+ 
     /**
      * Lấy danh sách duy nhất các nhóm hàng từ CSDL (SELECT DISTINCT).
      *
@@ -127,7 +127,7 @@ class MatHangRepository
         $stmt = $this->db->query($sql);
         return $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
-
+ 
     /**
      * Danh mục nhóm hàng chuẩn theo phân loại (kết hợp CSDL + 24 nhóm hàng chuẩn).
      */
@@ -148,14 +148,14 @@ class MatHangRepository
                 'Khay nhựa', 'Màng co', 'Thùng carton',
             ],
         ];
-
+ 
         $rows = $this->db->query(
             "SELECT DISTINCT loaiHang, nhomHang
              FROM mat_hang
              WHERE nhomHang IS NOT NULL AND nhomHang != ''
              ORDER BY nhomHang ASC"
         )->fetchAll(PDO::FETCH_ASSOC);
-
+ 
         foreach ($rows as $r) {
             $loai = (string)($r['loaiHang'] ?? '');
             $nhom = trim((string)($r['nhomHang'] ?? ''));
@@ -167,7 +167,7 @@ class MatHangRepository
                 $defaults[$loai][] = $nhom;
             }
         }
-
+ 
         $all = [];
         foreach ($defaults as $loai => $list) {
             sort($list, SORT_LOCALE_STRING);
@@ -177,10 +177,10 @@ class MatHangRepository
         $all = array_values(array_unique($all));
         sort($all, SORT_LOCALE_STRING);
         $defaults['ALL'] = $all;
-
+ 
         return $defaults;
     }
-
+ 
     /**
      * Lấy danh sách các nhóm hàng kèm số lượng sản phẩm.
      */
@@ -190,7 +190,7 @@ class MatHangRepository
         $stmt = $this->db->query($sql);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
-
+ 
     /**
      * Lấy thông tin chi tiết một sản phẩm theo mã SKU (Basic Flow 11-12).
      *
@@ -202,18 +202,19 @@ class MatHangRepository
         $sql = "SELECT m.maSKU, m.tenHang, m.loaiHang, m.nhomHang, m.donViTinh,
                        m.quyCachDongGoi, m.giaNhap, m.giaBan, m.tonToiThieu, m.tonToiDa,
                        m.coHanSuDung, m.soNgayCanhBaoHetHan, m.moTa, m.trangThai,
-                       m.maNCC, ncc.tenNCC, ncc.soDienThoai AS sdtNCC, ncc.diaChi AS diaChiNCC
+                       m.maNCC, ncc.tenNCC, ncc.soDienThoai AS sdtNCC, ncc.diaChi AS diaChiNCC,
+                       COALESCE((SELECT SUM(tk.soLuongThucTe) FROM ton_kho tk WHERE tk.maSKU = m.maSKU), 0) AS tonKho
                 FROM mat_hang m
                 LEFT JOIN nha_cung_cap ncc ON m.maNCC = ncc.maNCC
                 WHERE m.maSKU = :maSKU
                 LIMIT 1";
-
+ 
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['maSKU' => $maSKU]);
         $result = $stmt->fetch(PDO::FETCH_ASSOC);
         return $result ?: null;
     }
-
+ 
     /**
      * Kiểm tra mã sản phẩm đã tồn tại hay chưa (Exception 6.2).
      *
@@ -227,7 +228,7 @@ class MatHangRepository
         $stmt->execute(['maSKU' => $maSKU]);
         return (bool)$stmt->fetchColumn();
     }
-
+ 
     /**
      * Thêm mới một sản phẩm vào CSDL (Basic Flow 8-9).
      * Bắt lỗi DB và ném Exception theo đặc tả Exception 9.1.
@@ -248,7 +249,7 @@ class MatHangRepository
                         :quyCachDongGoi, :giaNhap, :giaBan, :tonToiThieu, :tonToiDa,
                         :coHanSuDung, :soNgayCanhBaoHetHan, :moTa, :maNCC, :trangThai
                     )";
-
+ 
             $stmt = $this->db->prepare($sql);
             return $stmt->execute([
                 'maSKU'               => trim($data['maSKU']),
@@ -273,7 +274,7 @@ class MatHangRepository
             throw new Exception("Không thể lưu thông tin sản phẩm.", (int)$e->getCode(), $e);
         }
     }
-
+ 
     /**
      * Cập nhật thông tin sản phẩm (Alt Flow 3.1).
      * Bắt lỗi DB và ném Exception theo đặc tả Exception 9.1.
@@ -302,7 +303,7 @@ class MatHangRepository
                         maNCC               = :maNCC,
                         trangThai           = :trangThai
                     WHERE maSKU = :maSKU";
-
+ 
             $stmt = $this->db->prepare($sql);
             return $stmt->execute([
                 'maSKU'               => $maSKU,
@@ -326,7 +327,7 @@ class MatHangRepository
             throw new Exception("Không thể lưu thông tin sản phẩm.", (int)$e->getCode(), $e);
         }
     }
-
+ 
     /**
      * Ngừng kinh doanh sản phẩm (Alt Flow 3.2).
      * Thực hiện lệnh: UPDATE MAT_HANG SET trangThai = 'NgungKinhDoanh' WHERE maSKU = ?
@@ -346,7 +347,7 @@ class MatHangRepository
             throw new Exception("Không thể lưu thông tin sản phẩm.", (int)$e->getCode(), $e);
         }
     }
-
+ 
     /**
      * Lấy toàn bộ danh sách nhà cung cấp phục vụ dropdown trong biểu mẫu.
      *
@@ -359,4 +360,5 @@ class MatHangRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
-
+ 
+ 
